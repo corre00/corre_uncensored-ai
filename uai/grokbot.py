@@ -944,8 +944,10 @@ def autostart_file():
     return Path.home() / ".config" / "systemd" / "user" / (TASK_NAME + ".service")
 
 
-def autostart_content():
-    argv = uai_argv("grokbot", "start", "--yes", "--local-only")
+def autostart_content(remote_enabled=False):
+    argv = uai_argv("grokbot", "start", "--yes")
+    if not remote_enabled:
+        argv.append("--local-only")
     system = platform.system()
     if system == "Windows":
         line = " ".join('"%s"' % a for a in argv)
@@ -969,12 +971,16 @@ def cmd_autostart(value, js):
     f = autostart_file()
     system = platform.system()
     if value == "on":
+        run = _load_run()
+        _bridge, tunnel = _status(run)
+        remote_enabled = bool(tunnel and run.get("url"))
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(autostart_content(), encoding="utf-8")
+        f.write_text(autostart_content(remote_enabled), encoding="utf-8")
         if system == "Linux" and shutil.which("systemctl"):
             subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
             subprocess.run(["systemctl", "--user", "enable", f.name], capture_output=True)
-        msg = "It starts when you log in (%s). The address changes each time: uai grokbot status shows it." % f
+        mode = "with a public Cloudflare link" if remote_enabled else "locally, without a public link"
+        msg = "It starts %s when you log in (%s)." % (mode, f)
     else:
         if system == "Linux" and shutil.which("systemctl"):
             subprocess.run(["systemctl", "--user", "disable", f.name], capture_output=True)
