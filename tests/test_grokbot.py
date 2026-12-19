@@ -87,6 +87,12 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(code, 200)
         self.assertIn("cut to the first", self.seen[0][1]["content"])
 
+    def test_inbox_rejects_non_regular_file(self):
+        (self.inbox / "folder.txt").mkdir()
+        code, body = _post(self.port, {"text": "x", "inbox": True, "name": "folder.txt"}, self.key)
+        self.assertEqual(code, 400)
+        self.assertIn("regular file", body["error"])
+
     def test_busy_answers_busy(self):
         self.srv.busy.acquire()
         try:
