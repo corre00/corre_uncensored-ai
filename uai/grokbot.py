@@ -596,8 +596,8 @@ def add_arguments(p):
 
 
 def _status(run):
-    bridge = _alive(run.get("bridge_pid"))
-    tunnel = _alive(run.get("tunnel_pid"))
+    bridge = _alive(run.get("bridge_pid"), "bridge")
+    tunnel = _alive(run.get("tunnel_pid"), "tunnel")
     return bridge, tunnel
 
 
@@ -702,7 +702,7 @@ def cmd_start(args, js):
 
 def cmd_stop(js):
     run = _load_run()
-    _kill(run.get("tunnel_pid"))
+    _kill(run.get("tunnel_pid"), "tunnel")
     _kill(run.get("bridge_pid"), "bridge")
     run.pop("tunnel_pid", None)
     run.pop("bridge_pid", None)
