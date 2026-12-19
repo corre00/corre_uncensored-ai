@@ -11,7 +11,7 @@ from uai import fit, modelfile, ollama, state, ui
 from uai import models as models_mod
 
 PRIMARY_URL = "https://0xcodila.com/uncensored-ai/models.json"
-FALLBACK_URL = "https://0xcodila.com/uncensored-ai/models.json"
+FALLBACK_URL = None
 MAX_BYTES = 20 * 1024 * 1024
 
 
@@ -52,9 +52,11 @@ def validate(data):
     return items
 
 
-def fetch(urls=(PRIMARY_URL, FALLBACK_URL), downloader=None):
+def fetch(urls=None, downloader=None):
     """(bytes, models, url) from the first URL that gives a valid list."""
     downloader = downloader or _download
+    if urls is None:
+        urls = tuple(u for u in (PRIMARY_URL, FALLBACK_URL) if u)
     errors = []
     for url in urls:
         try:
