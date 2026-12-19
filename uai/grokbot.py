@@ -450,38 +450,14 @@ def cloudflared_asset():
 
 
 def install_cloudflared(assume_yes=False):
-    """Get cloudflared from Cloudflare's official releases. Asks first."""
-    if cloudflared_exe():
-        return cloudflared_exe()
-    asset = cloudflared_asset()
-    if not asset:
-        ui.err("Install cloudflared yourself: https://developers.cloudflare.com/cloudflare-one/"
-               "connections/connect-networks/downloads/")
-        return None
-    if not ui.ask_yes_no("Download cloudflared (Cloudflare's official tunnel program, about 40 MB)?",
-                         default=True, assume_yes=assume_yes):
-        return None
-    _ensure_dir()
-    dest = _local_cloudflared()
-    tmp = home() / asset
-    ui.info("Downloading %s ..." % (RELEASES + asset))
-    with urllib.request.urlopen(RELEASES + asset, timeout=120) as r, open(str(tmp), "wb") as f:
-        shutil.copyfileobj(r, f)
-    if asset.endswith(".tgz"):
-        import tarfile
-        with tarfile.open(str(tmp)) as t:
-            member = next((m for m in t.getmembers() if m.name.endswith("cloudflared") and m.isfile()), None)
-            if member is None:
-                raise RuntimeError("cloudflared not found in %s" % asset)
-            with t.extractfile(member) as src, open(str(dest), "wb") as out:
-                shutil.copyfileobj(src, out)
-        tmp.unlink()
-    else:
-        tmp.replace(dest)
-    if os.name != "nt":
-        os.chmod(str(dest), 0o755)
-    return str(dest)
-
+    """Use only a preinstalled cloudflared binary; do not download and execute an unverified binary."""
+    found = cloudflared_exe()
+    if found:
+        return found
+    ui.warn("Automatic cloudflared download is disabled because this app does not verify its signature or checksum.")
+    ui.info("Install cloudflared manually from Cloudflare's official documentation, then retry:")
+    ui.info("https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/")
+    return None
 
 def wait_for_url(log_path, seconds=40):
     end = time.monotonic() + seconds
@@ -766,7 +742,7 @@ def autostart_file():
 
 
 def autostart_content():
-    argv = uai_argv("grokbot", "start", "--yes")
+    argv = uai_argv("grokbot", "start", "--yes", "--local-only")
     system = platform.system()
     if system == "Windows":
         line = " ".join('"%s"' % a for a in argv)
