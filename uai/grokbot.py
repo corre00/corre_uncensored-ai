@@ -416,23 +416,22 @@ def _process_command(pid):
 
 
 def _matches_process(pid, kind, port=None):
-    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1:
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1 or port is None:
         return False
-    if port is not None:
-        try:
-            port = int(port)
-        except (TypeError, ValueError):
-            return False
-        if not 1 <= port <= 65535:
-            return False
+    try:
+        port = int(port)
+    except (TypeError, ValueError):
+        return False
+    if not 1 <= port <= 65535:
+        return False
     command = _process_command(pid).lower()
     if kind == "bridge":
         script = str(Path(__file__).resolve().parent.parent / "uai.py").lower()
         return script in command and "grokbot" in command and "serve" in command and (
-            port is None or "--port %s" % port in command)
+            "--port %s" % port in command)
     if kind == "tunnel":
         return "cloudflared" in command and "tunnel" in command and (
-            port is None or "http://127.0.0.1:%s" % port in command)
+            "http://127.0.0.1:%s" % port in command)
     return False
 
 
