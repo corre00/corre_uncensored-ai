@@ -192,3 +192,7 @@ The runtime-state and PID protections were strengthened further: status and term
 ### Functionality preservation — autostart
 
 Autostart no longer forces local-only mode in every case. If the user has an active, verified public tunnel when enabling autostart, the login entry preserves that explicitly selected remote mode. If no verified tunnel is active, autostart remains local-only. This preserves the user's chosen behavior without silently enabling a public endpoint.
+
+### Model-catalog terminal output
+
+External model names, notes, labels and tags are now sanitized to remove terminal control characters and bidirectional text overrides before display. This reduces terminal spoofing risk if the remote model catalog contains hostile display strings. A regression test covers ANSI escape and bidi control characters.
