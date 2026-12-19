@@ -238,7 +238,7 @@ class HelperTests(unittest.TestCase):
                 code = grokbot.cmd_start(SimpleNamespace(local_only=True, model=None, port=None, yes=False), False)
 
             self.assertEqual(code, 0)
-            kill.assert_called_once_with(222)
+            kill.assert_called_once_with(222, "tunnel", 8791)
             self.assertNotIn("tunnel_pid", saved)
             self.assertNotIn("url", saved)
 
