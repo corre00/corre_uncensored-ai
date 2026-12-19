@@ -10,7 +10,7 @@ from pathlib import Path
 from uai import fit, modelfile, ollama, state, ui
 from uai import models as models_mod
 
-PRIMARY_URL = "https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/data/models.json"
+PRIMARY_URL = "https://0xcodila.com/uncensored-ai/models.json"
 FALLBACK_URL = "https://0xcodila.com/uncensored-ai/models.json"
 MAX_BYTES = 20 * 1024 * 1024
 
@@ -65,7 +65,7 @@ def fetch(urls=(PRIMARY_URL, FALLBACK_URL), downloader=None):
     raise UpdateError("; ".join(errors))
 
 
-STATUS_URL = "https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/data/models-status.json"
+STATUS_URL = "https://0xcodila.com/uncensored-ai/models-status.json"
 
 
 def save_status(downloader=None):
