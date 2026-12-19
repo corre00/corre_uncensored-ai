@@ -39,7 +39,7 @@ class FetchTests(FeatureTest):
 
         def dl(url):
             seen.append(url)
-            if url == update.PRIMARY_URL:
+            if url == "https://primary.example/models.json":
                 raise urllib.error.URLError("offline")
             return SAMPLE
 
