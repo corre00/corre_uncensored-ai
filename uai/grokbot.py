@@ -567,6 +567,15 @@ def cmd_start(args, js):
 
     run = _load_run()
     bridge, tunnel = _status(run)
+
+    # A local-only start must also close a tunnel left by a previous remote start.
+    # Otherwise autostart could silently leave an old public endpoint exposed.
+    if args.local_only and tunnel:
+        _kill(run.get("tunnel_pid"))
+        run.pop("tunnel_pid", None)
+        run.pop("url", None)
+        tunnel = False
+
     if not bridge:
         port = args.port or free_port()
         pid = spawn_detached(uai_argv("grokbot", "serve", "--port", str(port), "--model", model),
