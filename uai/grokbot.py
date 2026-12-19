@@ -419,11 +419,13 @@ def _matches_process(pid, kind):
 def _alive(pid, kind=None):
     if kind is None or not _matches_process(pid, kind):
         return False
+    if os.name == "nt":
+        # _process_command already queried Win32_Process; os.kill(pid, 0) is unsafe on Windows.
+        return True
     try:
         os.kill(pid, 0)
         return True
     except (OSError, TypeError):
-        # On Windows, os.kill(pid, 0) is supported by modern Python; if not, fail closed.
         return False
 
 
