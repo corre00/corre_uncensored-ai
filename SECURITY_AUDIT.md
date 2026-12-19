@@ -109,3 +109,7 @@ The normal CI workflow remains enabled for pushes and pull requests. It runs uni
 ## Current branch comparison
 
 At the time of this review, `auditoria-seguridad` is 14 commits ahead of `main`, 0 commits behind. The comparison contains changes to documentation, installer repository references, the GrokBot optional tunnel installer/default, and workflow triggers. No changes were made to the core model-selection, detection, Ollama, chat, or removal modules.
+
+## CI runner status — 2026-12-19
+
+A push to `auditoria-seguridad` triggered the normal CI workflow, but all four matrix jobs ended in failure within seconds and GitHub reported empty step lists, no runner IDs, and no runner names. Therefore the unit-test and syntax-check steps did not run. This is a runner allocation / workflow-start failure, not evidence that the source tests passed or failed. Investigate GitHub Actions runner availability and workflow configuration before relying on CI results. Do not mark the code as tested based on these runs.
