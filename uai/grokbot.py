@@ -380,25 +380,55 @@ def _save_run(run):
     _pids_path().write_text(json.dumps(run, indent=2), encoding="utf-8")
 
 
-def _alive(pid):
-    if not pid:
-        return False
+def _process_command(pid):
+    """Read a process command line without invoking a shell."""
     if os.name == "nt":
+        ps = ("$p = Get-CimInstance Win32_Process -Filter 'ProcessId = %d'; "
+              "if ($p) { $p.CommandLine }" % pid)
         try:
-            out = subprocess.run(["tasklist", "/FI", "PID eq %d" % pid, "/NH"],
+            out = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", ps],
                                  capture_output=True, text=True, timeout=10)
-            return str(pid) in out.stdout
+            return out.stdout.strip() if out.returncode == 0 else ""
         except (OSError, subprocess.SubprocessError):
-            return False
+            return ""
+    proc = Path("/proc") / str(pid) / "cmdline"
+    if proc.is_file():
+        try:
+            return proc.read_bytes().replace(b"\\0", b" ").decode("utf-8", "replace")
+        except OSError:
+            return ""
+    try:
+        out = subprocess.run(["ps", "-p", str(pid), "-o", "command="],
+                             capture_output=True, text=True, timeout=10)
+        return out.stdout.strip() if out.returncode == 0 else ""
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _matches_process(pid, kind):
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1:
+        return False
+    command = _process_command(pid).lower()
+    if kind == "bridge":
+        return "uai.py" in command and "grokbot" in command and "serve" in command
+    if kind == "tunnel":
+        return "cloudflared" in command and "tunnel" in command
+    return False
+
+
+def _alive(pid, kind=None):
+    if kind is None or not _matches_process(pid, kind):
+        return False
     try:
         os.kill(pid, 0)
         return True
-    except OSError:
+    except (OSError, TypeError):
+        # On Windows, os.kill(pid, 0) is supported by modern Python; if not, fail closed.
         return False
 
 
-def _kill(pid):
-    if not pid:
+def _kill(pid, kind):
+    if not _matches_process(pid, kind):
         return
     try:
         if os.name == "nt":
@@ -608,7 +638,7 @@ def cmd_start(args, js):
     # A local-only start must also close a tunnel left by a previous remote start.
     # Otherwise autostart could silently leave an old public endpoint exposed.
     if args.local_only and tunnel:
-        _kill(run.get("tunnel_pid"))
+        _kill(run.get("tunnel_pid"), "tunnel")
         run.pop("tunnel_pid", None)
         run.pop("url", None)
         tunnel = False
@@ -638,8 +668,8 @@ def cmd_start(args, js):
         run["url"] = url
     _save_run(run)
     time.sleep(STARTUP_CHECK_S)  # a process killed with the shell that started it dies within a moment
-    bridge_ok = _alive(run.get("bridge_pid"))
-    tunnel_ok = args.local_only or _alive(run.get("tunnel_pid"))
+    bridge_ok = _alive(run.get("bridge_pid"), "bridge")
+    tunnel_ok = args.local_only or _alive(run.get("tunnel_pid"), "tunnel")
     if not (bridge_ok and tunnel_ok):
         dead = [n for n, ok in (("the bridge", bridge_ok), ("the link", tunnel_ok)) if not ok]
         return ollama.fail(js, "%s stopped right after starting. See %s. If you ran uai from an app or agent "
@@ -671,7 +701,7 @@ def cmd_start(args, js):
 def cmd_stop(js):
     run = _load_run()
     _kill(run.get("tunnel_pid"))
-    _kill(run.get("bridge_pid"))
+    _kill(run.get("bridge_pid"), "bridge")
     run.pop("tunnel_pid", None)
     run.pop("bridge_pid", None)
     run.pop("url", None)
