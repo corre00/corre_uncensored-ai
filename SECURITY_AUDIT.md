@@ -172,3 +172,19 @@ The latest CI jobs still terminate before any runner is assigned. GitHub returns
 - Review Ollama's remote-host configuration and clearly warn when prompts are sent to a non-loopback server.
 
 **Verdict remains: not yet proven safe; do not install this branch on a daily-use machine.** No malicious payload has been confirmed in the source reviewed so far.
+
+### Restoring Cloudflared without removing the feature
+
+The earlier safeguard that disabled automatic Cloudflared download has now been replaced. Automatic installation is restored, but the code now:
+
+- Retrieves release metadata only from the official `cloudflare/cloudflared` GitHub API.
+- Requires the exact platform asset name, an HTTPS download URL on `github.com`, the expected release path, a valid SHA-256 digest and a bounded asset size.
+- Checks the downloaded byte count and SHA-256 digest against GitHub's release metadata before writing or running the binary.
+- For macOS tarballs, reads only the single regular `cloudflared` member and never extracts the archive tree.
+- Preserves the user's confirmation prompt and the optional public-tunnel feature.
+
+This verifies the binary against GitHub's published release digest. It does **not** provide an independent Cloudflare code signature; trust still depends on Cloudflare's release process and GitHub's release metadata. If GitHub omits the digest, installation fails safely and the user can install Cloudflared manually from Cloudflare's official documentation.
+
+### Updated GrokBot process hardening
+
+The runtime-state and PID protections were strengthened further: status and termination now require the exact local `uai.py` path or the `cloudflared tunnel` command, together with the recorded loopback port. Invalid/missing ports fail closed. Runtime state uses atomic replacement and restrictive permissions. These changes have regression tests, but cross-platform execution is still pending.
