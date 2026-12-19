@@ -215,7 +215,8 @@ def _str(v):
         return ", ".join(str(x) for x in v if not _empty(x))
     if isinstance(v, dict):
         return _str(_get({_nk(k): x for k, x in v.items()}, ("name", "id", "value", "text")))
-    return str(v).strip()
+    # Model metadata is external input; strip terminal controls and bidi overrides before display.
+    return re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "", str(v)).strip()
 
 
 def _tags(v):
@@ -224,7 +225,7 @@ def _tags(v):
     if isinstance(v, str):
         return [t.strip() for t in re.split(r"[,;|]", v) if t.strip()]
     if isinstance(v, dict):
-        return [str(k) for k, on in v.items() if on]
+        return [_str(k) for k, on in v.items() if on]
     if isinstance(v, (list, tuple)):
         return [_str(t) for t in v if _str(t)]
     return []
