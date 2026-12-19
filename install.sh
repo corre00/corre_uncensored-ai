@@ -1,7 +1,7 @@
 #!/bin/sh
 # uncensored-ai installer for macOS and Linux.
 #
-#   curl -fsSL https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.sh | bash
+#   bash ./install.sh
 #
 # What it does (safe to run again, it only updates what it made):
 #   1. Makes sure Python 3.9 or newer exists. If not, it installs uv with the
@@ -23,10 +23,10 @@
 
 set -eu
 
-REPO_URL="${UAI_REPO_URL:-https://github.com/51bodila/all-uncensored-ai.git}"
-ZIP_URL="${UAI_ZIP_URL:-https://github.com/51bodila/all-uncensored-ai/archive/refs/heads/main.zip}"
+REPO_URL="${UAI_REPO_URL:-https://github.com/corre00/corre-uncensored-ai.git}"
+ZIP_URL="${UAI_ZIP_URL:-https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/main.zip}"
 UV_INSTALLER_URL="https://astral.sh/uv/install.sh"
-WINDOWS_CMD="irm https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.ps1 | iex"
+WINDOWS_CMD="powershell -ExecutionPolicy Bypass -File install.ps1"
 MARKER="uncensored-ai launcher (made by install.sh)"
 PATH_MARKER="# added by the uncensored-ai installer"
 
@@ -257,7 +257,7 @@ fetch_fresh_copy() {
     mv "$src_dir" "$new_dir"
     HOW_FETCHED="zip download"
   fi
-  [ -f "$new_dir/uai.py" ] || die "The downloaded copy has no uai.py. Please report this at github.com/51bodila/all-uncensored-ai/issues"
+  [ -f "$new_dir/uai.py" ] || die "The downloaded copy has no uai.py. Please report this at github.com/corre00/corre-uncensored-ai/issues"
 }
 
 ensure_app() {
