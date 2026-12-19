@@ -138,3 +138,37 @@ A push to `auditoria-seguridad` triggered the normal CI workflow, but all four m
 Regression tests were added for the local-only tunnel shutdown, non-regular inbox files, and cross-origin credential stripping. They have not yet been executed because the repository's GitHub Actions jobs continue to fail before a runner is assigned (no runner ID/name or step records are returned). The tests are therefore **added but unverified**.
 
 6. **GrokBot request-thread exhaustion.** The bridge used an unbounded `ThreadingHTTPServer`. A reachable endpoint could create many request threads and exhaust resources. The server now caps active request threads at 16, limits the accept backlog to 32, and applies a 15-second socket timeout. Normal single-user model requests remain supported; excess concurrent connections are closed.
+
+## Third review pass — 2026-12-19
+
+### Additional GrokBot process-management fixes
+
+- `run.json` is now parsed defensively; non-object JSON is ignored.
+- Runtime state is written through a temporary file and atomic replacement, with restrictive POSIX permissions.
+- Process status and termination now require a positive integer PID and a command line matching the exact project `uai.py` path, the GrokBot `serve` command, and the recorded port. Tunnel termination also requires a `cloudflared tunnel` command targeting the recorded loopback port.
+- Windows process liveness is checked through the Windows process query; the implementation deliberately avoids `os.kill(pid, 0)` on Windows because that signal value is not a safe cross-platform existence probe there.
+- Missing or malformed recorded ports fail closed: the process is not considered owned and will not be terminated.
+- A regression test covers process identity checks and verifies that an unrelated process is not killed.
+
+### Repository content review
+
+- Reviewed all 20 application Python modules, the two installers, model-list updater, GitHub workflows, test modules, documentation/agent instruction files, chart/diagram scripts, and structured JSON data.
+- The model catalog contains 381 entries. All model repository identifiers checked matched the expected `org/repo` pattern. The model command strings are descriptive Ollama references; the application parses these references and does not execute the command strings from the catalog.
+- The inspected JSON data and static chart/diagram scripts contained no embedded shell commands, script payloads, or unexpected external host references. Chart/diagram rendering scripts use local Playwright/Chromium for build-time screenshots.
+- Static image and font assets are non-executable content; their binary contents and metadata have not been independently forensically analyzed.
+
+### Current test limitation
+
+The latest CI jobs still terminate before any runner is assigned. GitHub returns no runner ID/name, no step list, and no downloadable job log. The repository's tests therefore remain unexecuted in GitHub Actions. Rapid commits also cancelled some earlier runs through the branch concurrency policy; the final run for each stable commit still failed before steps started. This does not indicate a code-test failure, but it prevents validation.
+
+### Remaining work
+
+- Add tests for malformed runtime-state files and process identity on Windows, Linux, and macOS.
+- Review installer archive extraction and temporary-file handling on Windows and POSIX in disposable environments.
+- Verify vendor signatures/checksums for uv, Ollama and Cloudflared, then restore automatic Cloudflared installation only with an integrity check.
+- Review the full model-update pipeline and external catalog provenance; add a signed or independently verifiable catalog manifest if a suitable signing workflow can be established.
+- Add a bounded, credential-free static-analysis and dependency-audit workflow, then resolve the GitHub runner allocation problem.
+- Run the full suite and installation/uninstallation tests in disposable VMs with network monitoring.
+- Review Ollama's remote-host configuration and clearly warn when prompts are sent to a non-loopback server.
+
+**Verdict remains: not yet proven safe; do not install this branch on a daily-use machine.** No malicious payload has been confirmed in the source reviewed so far.
