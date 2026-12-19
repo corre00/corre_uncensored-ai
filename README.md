@@ -33,16 +33,23 @@ Measured on an RTX 3060 12 GB with Windows 11 and Ollama 0.40.21: Qwen3.5-9B-her
 
 ## Install
 
-**macOS and Linux**
+**Antes de instalar:** clona primero tu copia privada y entra en su carpeta. Necesitas tener acceso a GitHub configurado en este equipo.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.sh | bash
+git clone https://github.com/corre00/corre-uncensored-ai.git
+cd corre-uncensored-ai
+```
+
+**macOS y Linux**
+
+```bash
+bash ./install.sh
 ```
 
 **Windows (PowerShell)**
 
 ```powershell
-irm https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.ps1 | iex
+.\\install.ps1
 ```
 
 The installer puts the app in `~/.uncensored-ai/app`, adds the `uai` command to your PATH and starts the setup. If Python 3.9 or newer is missing, it installs one with the official uv installer.
@@ -52,7 +59,7 @@ The installer puts the app in `~/.uncensored-ai/app`, adds the `uai` command to 
 **Or clone it.**
 
 ```bash
-git clone https://github.com/51bodila/all-uncensored-ai.git
+git clone https://github.com/corre00/corre-uncensored-ai.git
 cd all-uncensored-ai
 python3 uai.py
 ```
