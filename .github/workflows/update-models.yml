@@ -34,8 +34,8 @@ jobs:
             echo "No changes, nothing to commit."
             exit 0
           fi
-          git config user.name "51bodila"
-          git config user.email "360441996+51bodila@users.noreply.github.com"
+          git config user.name "corre00"
+          git config user.email "corre00@users.noreply.github.com"
           git add data/models.json data/models-status.json
           git commit -F "$RUNNER_TEMP/commit-message.txt"
           git push
