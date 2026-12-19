@@ -136,3 +136,5 @@ A push to `auditoria-seguridad` triggered the normal CI workflow, but all four m
 ### Test status
 
 Regression tests were added for the local-only tunnel shutdown, non-regular inbox files, and cross-origin credential stripping. They have not yet been executed because the repository's GitHub Actions jobs continue to fail before a runner is assigned (no runner ID/name or step records are returned). The tests are therefore **added but unverified**.
+
+6. **GrokBot request-thread exhaustion.** The bridge used an unbounded `ThreadingHTTPServer`. A reachable endpoint could create many request threads and exhaust resources. The server now caps active request threads at 16, limits the accept backlog to 32, and applies a 15-second socket timeout. Normal single-user model requests remain supported; excess concurrent connections are closed.
