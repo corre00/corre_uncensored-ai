@@ -15,6 +15,8 @@ The link is a Cloudflare quick tunnel (cloudflared), so the address changes when
 """
 
 import hmac
+import hashlib
+import io
 import json
 import os
 import platform
@@ -26,6 +28,7 @@ import stat
 import subprocess
 import sys
 import threading
+import tarfile
 import time
 import urllib.error
 import urllib.request
@@ -46,7 +49,8 @@ INBOX_EXT = {".txt", ".md", ".csv", ".json", ".log", ".html"}
 INBOX_NAME = "Uncensored Brain"
 TASK_NAME = "uai-grokbot"
 URL_RE = re.compile(r"https://[a-z0-9-]+\.trycloudflare\.com")
-RELEASES = "https://github.com/cloudflare/cloudflared/releases/latest/download/"
+RELEASE_API = "https://api.github.com/repos/cloudflare/cloudflared/releases/latest"
+MAX_CLOUDFLARED_BYTES = 100 * 1024 * 1024
 
 
 # ---------------------------------------------------------------- paths and key
@@ -537,15 +541,116 @@ def cloudflared_asset():
     return None
 
 
+def _verified_cloudflared_asset(asset, release, data):
+    """Verify an official Cloudflare release asset against GitHub's published SHA-256 digest."""
+    if not isinstance(release, dict) or not isinstance(release.get("tag_name"), str):
+        raise RuntimeError("Cloudflare release metadata is invalid")
+    matches = [item for item in (release.get("assets") or [])
+               if isinstance(item, dict) and item.get("name") == asset]
+    if len(matches) != 1:
+        raise RuntimeError("Cloudflare's latest release does not contain %s" % asset)
+    item = matches[0]
+    url = urllib.parse.urlsplit(item.get("browser_download_url") or "")
+    expected_path = "/cloudflare/cloudflared/releases/download/%s/%s" % (release["tag_name"], asset)
+    if url.scheme != "https" or url.hostname != "github.com" or url.path != expected_path:
+        raise RuntimeError("Cloudflare release asset URL did not match the official repository")
+    digest = item.get("digest") or ""
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+        raise RuntimeError("GitHub did not provide a SHA-256 digest for %s" % asset)
+    size = item.get("size")
+    if isinstance(size, bool) or not isinstance(size, int) or not 0 < size <= MAX_CLOUDFLARED_BYTES:
+        raise RuntimeError("Cloudflare release asset size is invalid")
+    if len(data) != size:
+        raise RuntimeError("Cloudflare release asset size did not match GitHub metadata")
+    actual = hashlib.sha256(data).hexdigest()
+    if not hmac.compare_digest(actual, digest.split(":", 1)[1]):
+        raise RuntimeError("Cloudflare release asset SHA-256 verification failed")
+    return data
+
+
 def install_cloudflared(assume_yes=False):
-    """Use only a preinstalled cloudflared binary; do not download and execute an unverified binary."""
+    """Install Cloudflare's official binary only after verifying GitHub's published SHA-256 digest."""
     found = cloudflared_exe()
     if found:
         return found
-    ui.warn("Automatic cloudflared download is disabled because this app does not verify its signature or checksum.")
-    ui.info("Install cloudflared manually from Cloudflare's official documentation, then retry:")
-    ui.info("https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/")
-    return None
+    asset = cloudflared_asset()
+    if not asset:
+        ui.err("Install cloudflared yourself: https://developers.cloudflare.com/cloudflare-one/"
+               "connections/connect-networks/downloads/")
+        return None
+    if not ui.ask_yes_no("Download Cloudflare's official cloudflared program and verify its SHA-256 digest?",
+                         default=True, assume_yes=assume_yes):
+        return None
+
+    _ensure_dir()
+    request = urllib.request.Request(RELEASE_API, headers={
+        "User-Agent": "uncensored-ai", "Accept": "application/vnd.github+json"})
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            release_data = response.read(2 * 1024 * 1024 + 1)
+        if len(release_data) > 2 * 1024 * 1024:
+            raise RuntimeError("Cloudflare release metadata is unexpectedly large")
+        release = json.loads(release_data.decode("utf-8"))
+        item = next((x for x in (release.get("assets") or [])
+                     if isinstance(x, dict) and x.get("name") == asset), None)
+        if item is None:
+            raise RuntimeError("Cloudflare's latest release does not contain %s" % asset)
+        download_url = item.get("browser_download_url") or ""
+        if (urllib.parse.urlsplit(download_url).scheme != "https"
+                or urllib.parse.urlsplit(download_url).hostname != "github.com"):
+            raise RuntimeError("Cloudflare release asset URL is not on github.com")
+        ui.info("Downloading and verifying %s ..." % asset)
+        with urllib.request.urlopen(download_url, timeout=120) as response:
+            data = response.read(MAX_CLOUDFLARED_BYTES + 1)
+        if len(data) > MAX_CLOUDFLARED_BYTES:
+            raise RuntimeError("Cloudflare release asset exceeds the allowed size")
+        _verified_cloudflared_asset(asset, release, data)
+    except (OSError, ValueError, urllib.error.URLError, KeyError, TypeError) as e:
+        ui.err("Could not verify Cloudflare's official cloudflared download: %s" % e)
+        return None
+    except RuntimeError as e:
+        ui.err("Could not verify Cloudflare's official cloudflared download: %s" % e)
+        return None
+
+    binary = data
+    if asset.endswith(".tgz"):
+        try:
+            with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as archive:
+                members = [m for m in archive.getmembers()
+                           if Path(m.name).name == "cloudflared" and m.isfile()]
+                if len(members) != 1 or members[0].size <= 0 or members[0].size > MAX_CLOUDFLARED_BYTES:
+                    raise RuntimeError("archive does not contain exactly one safe cloudflared binary")
+                stream = archive.extractfile(members[0])
+                if stream is None:
+                    raise RuntimeError("cloudflared binary could not be read from the archive")
+                with stream:
+                    binary = stream.read(MAX_CLOUDFLARED_BYTES + 1)
+                if len(binary) != members[0].size:
+                    raise RuntimeError("cloudflared binary size did not match the archive header")
+        except (tarfile.TarError, OSError) as e:
+            ui.err("Cloudflared archive could not be read safely: %s" % e)
+            return None
+        except RuntimeError as e:
+            ui.err("Cloudflared archive could not be read safely: %s" % e)
+            return None
+
+    dest = _local_cloudflared()
+    tmp = dest.with_name(dest.name + ".tmp")
+    try:
+        fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o700)
+        with os.fdopen(fd, "wb") as f:
+            f.write(binary)
+        if os.name != "nt":
+            os.chmod(str(tmp), 0o700)
+        os.replace(str(tmp), str(dest))
+    except OSError as e:
+        try:
+            tmp.unlink()
+        except OSError:
+            pass
+        ui.err("Could not save the verified cloudflared binary: %s" % e)
+        return None
+    return str(dest)
 
 def wait_for_url(log_path, seconds=40):
     end = time.monotonic() + seconds
