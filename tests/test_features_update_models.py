@@ -5,7 +5,9 @@ import importlib.util
 import json
 import os
 import tempfile
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest import mock
 
@@ -60,6 +62,51 @@ def make_fetch(down=(), missing_blobs=()):
             return fixture("model_giant.json")
         raise RuntimeError("unexpected url " + url)
     return fetch
+
+
+class RedirectCredentialTests(unittest.TestCase):
+    def test_hf_token_is_not_forwarded_to_another_origin(self):
+        received = {}
+
+        class Target(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                received["authorization"] = self.headers.get("Authorization")
+                body = b"[]"
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        target = HTTPServer(("127.0.0.1", 0), Target)
+        target_thread = threading.Thread(target=target.serve_forever, daemon=True)
+        target_thread.start()
+
+        class Redirect(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", "http://127.0.0.1:%d/target" % target.server_port)
+                self.end_headers()
+
+        redirect = HTTPServer(("127.0.0.1", 0), Redirect)
+        redirect_thread = threading.Thread(target=redirect.serve_forever, daemon=True)
+        redirect_thread.start()
+        try:
+            url = "http://127.0.0.1:%d/start" % redirect.server_port
+            with mock.patch.dict(os.environ, {"HF_TOKEN": "test-secret-token"}):
+                body = um.fetch(url, retries=0)
+            self.assertEqual(body, b"[]")
+            self.assertIsNone(received.get("authorization"))
+        finally:
+            redirect.shutdown()
+            redirect.server_close()
+            target.shutdown()
+            target.server_close()
 
 
 class Sizes(unittest.TestCase):
