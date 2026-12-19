@@ -1,4 +1,5 @@
 import json
+import hashlib
 import os
 import tempfile
 import threading
@@ -202,6 +203,22 @@ class HelperTests(unittest.TestCase):
             self.assertEqual(grokbot.cloudflared_asset(), "cloudflared-darwin-arm64.tgz")
         with mock.patch("platform.system", return_value="Linux"), mock.patch("platform.machine", return_value="x86_64"):
             self.assertEqual(grokbot.cloudflared_asset(), "cloudflared-linux-amd64")
+
+    def test_cloudflared_release_digest_is_required_and_verified(self):
+        data = b"trusted-test-binary"
+        asset = "cloudflared-linux-amd64"
+        release = {"tag_name": "2026.12.2", "assets": [{
+            "name": asset,
+            "browser_download_url": "https://github.com/cloudflare/cloudflared/releases/download/2026.12.2/" + asset,
+            "digest": "sha256:" + hashlib.sha256(data).hexdigest(),
+            "size": len(data),
+        }]}
+        self.assertEqual(grokbot._verified_cloudflared_asset(asset, release, data), data)
+        with self.assertRaises(RuntimeError):
+            grokbot._verified_cloudflared_asset(asset, release, b"tampered")
+        release["assets"][0]["browser_download_url"] = "https://evil.example/" + asset
+        with self.assertRaises(RuntimeError):
+            grokbot._verified_cloudflared_asset(asset, release, data)
 
     def test_free_port_skips_a_busy_one(self):
         import socket
