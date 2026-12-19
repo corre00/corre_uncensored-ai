@@ -530,15 +530,22 @@ def cloudflared_exe():
 
 
 def cloudflared_asset():
-    """File name of the official release for this computer, or None."""
+    """File name of the official release for this computer, or None for unknown architectures."""
     system, machine = platform.system(), platform.machine().lower()
-    arm = machine in ("arm64", "aarch64")
+    if machine in ("arm64", "aarch64"):
+        arch = "arm64"
+    elif machine in ("x86_64", "amd64", "x64"):
+        arch = "amd64"
+    elif machine in ("i386", "i486", "i586", "i686", "x86"):
+        arch = "386"
+    else:
+        return None
     if system == "Windows":
-        return "cloudflared-windows-%s.exe" % ("arm64" if arm else "amd64")
+        return "cloudflared-windows-%s.exe" % arch
     if system == "Darwin":
-        return "cloudflared-darwin-%s.tgz" % ("arm64" if arm else "amd64")
+        return "cloudflared-darwin-%s.tgz" % arch if arch != "386" else None
     if system == "Linux":
-        return "cloudflared-linux-%s" % ("arm64" if arm else "amd64")
+        return "cloudflared-linux-%s" % arch
     return None
 
 
