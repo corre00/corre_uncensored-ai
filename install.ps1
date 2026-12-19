@@ -1,6 +1,6 @@
 # uncensored-ai installer for Windows (PowerShell 5.1 or newer).
 #
-#   irm https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.ps1 | iex
+#   powershell -ExecutionPolicy Bypass -File install.ps1
 #
 # If you saved this file instead, run it with:
 #   powershell -ExecutionPolicy ByPass -File install.ps1
@@ -26,12 +26,12 @@
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is very slow with the progress bar in PowerShell 5.1
 
-    $RepoUrl = 'https://github.com/51bodila/all-uncensored-ai.git'
+    $RepoUrl = 'https://github.com/corre00/corre-uncensored-ai.git'
     if ($env:UAI_REPO_URL) { $RepoUrl = $env:UAI_REPO_URL }
-    $ZipUrl = 'https://github.com/51bodila/all-uncensored-ai/archive/refs/heads/main.zip'
+    $ZipUrl = 'https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/main.zip'
     if ($env:UAI_ZIP_URL) { $ZipUrl = $env:UAI_ZIP_URL }
     $UvInstallCommand = 'irm https://astral.sh/uv/install.ps1 | iex'
-    $UnixCommand = 'curl -fsSL https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.sh | bash'
+    $UnixCommand = 'bash ./install.sh'
 
     # Shared state lives in these objects, not in script-scope variables: under
     # irm | iex the script scope is the global scope of the person's window.
@@ -235,7 +235,7 @@
         $how = Get-FreshCopy $TmpDir
         $newDir = Join-Path $TmpDir 'app'
         if (-not (Test-Path -LiteralPath (Join-Path $newDir 'uai.py'))) {
-            throw 'The downloaded copy has no uai.py. Please report this at github.com/51bodila/all-uncensored-ai/issues'
+            throw 'The downloaded copy has no uai.py. Please report this at github.com/corre00/corre-uncensored-ai/issues'
         }
         if (Test-Path -LiteralPath $AppDir) {
             # Swap the old copy for the new one. Only our own app folder is replaced.
