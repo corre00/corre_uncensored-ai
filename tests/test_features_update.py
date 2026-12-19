@@ -43,12 +43,12 @@ class FetchTests(FeatureTest):
                 raise urllib.error.URLError("offline")
             return SAMPLE
 
-        data, items, url = update.fetch(downloader=dl)
-        self.assertEqual(url, update.FALLBACK_URL)
-        self.assertEqual(seen, [update.PRIMARY_URL, update.FALLBACK_URL])
-        self.assertEqual(update.PRIMARY_URL,
-                         "https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/data/models.json")
-        self.assertEqual(update.FALLBACK_URL, "https://0xcodila.com/uncensored-ai/models.json")
+        urls = ("https://primary.example/models.json", "https://fallback.example/models.json")
+        data, items, url = update.fetch(urls=urls, downloader=dl)
+        self.assertEqual(url, urls[1])
+        self.assertEqual(seen, list(urls))
+        self.assertEqual(update.PRIMARY_URL, "https://0xcodila.com/uncensored-ai/models.json")
+        self.assertIsNone(update.FALLBACK_URL)
 
     def test_bad_primary_then_bad_fallback(self):
         with self.assertRaises(update.UpdateError):
