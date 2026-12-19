@@ -204,6 +204,9 @@ class HelperTests(unittest.TestCase):
         with mock.patch("platform.system", return_value="Linux"), mock.patch("platform.machine", return_value="x86_64"):
             self.assertEqual(grokbot.cloudflared_asset(), "cloudflared-linux-amd64")
 
+        with mock.patch("platform.system", return_value="Linux"), mock.patch("platform.machine", return_value="mips64"):
+            self.assertIsNone(grokbot.cloudflared_asset())
+
     def test_autostart_preserves_explicit_remote_choice(self):
         with mock.patch("platform.system", return_value="Windows"):
             local = grokbot.autostart_content(False)
