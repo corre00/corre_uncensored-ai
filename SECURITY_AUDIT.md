@@ -113,3 +113,26 @@ At the time of this review, `auditoria-seguridad` is 14 commits ahead of `main`,
 ## CI runner status — 2026-12-19
 
 A push to `auditoria-seguridad` triggered the normal CI workflow, but all four matrix jobs ended in failure within seconds and GitHub reported empty step lists, no runner IDs, and no runner names. Therefore the unit-test and syntax-check steps did not run. This is a runner allocation / workflow-start failure, not evidence that the source tests passed or failed. Investigate GitHub Actions runner availability and workflow configuration before relying on CI results. Do not mark the code as tested based on these runs.
+
+## Second review pass — 2026-12-19
+
+### Confirmed issues corrected on this branch
+
+1. **GrokBot local-only mode could leave a previous public tunnel running.** If the bridge was first started remotely and later invoked with `--local-only`, the prior tunnel PID and URL remained active. Local-only mode now terminates the recorded tunnel and removes its public URL from runtime state. A regression test was added.
+2. **GrokBot inbox reads were unbounded and accepted non-regular filesystem objects.** A named pipe or special file could block a request, and a very large text file could consume excessive memory before truncation. Reads are now restricted to regular files and capped to a bounded byte read before decoding. A regression test rejects directories; the existing long-file test covers truncation.
+3. **Hugging Face token could be forwarded by Python's default redirect handler.** The model-list refresh script used `urllib.request.urlopen` with an Authorization header. Python's default redirect behavior can carry that header to a different host. A same-origin redirect handler now strips Authorization on cross-origin or scheme/port changes. A local HTTP test verifies that a redirected destination does not receive the token.
+4. **GitHub Actions used mutable version tags.** Checkout and setup-python actions are now pinned to the immutable commit SHAs corresponding to checkout v7.0.1 and setup-python v7.1.0 in CI, macOS CI, E2E and model-update workflows.
+5. **Runtime catalog fallback pointed to the same external URL after removing the upstream repository URL.** The duplicate fallback has been removed. The updater now uses the primary catalog endpoint only; its generic fallback behavior remains testable with explicit alternate URLs. The stale test expectation for the original creator's repository was replaced.
+
+### Important remaining risks
+
+- GrokBot still uses a PID file as the source of process IDs. PID reuse or a modified `run.json` could cause stop operations to target an unrelated process. The next code change should validate process identity before terminating a PID, and the state file should be created atomically with restrictive permissions.
+- The inbox path validation now bounds reads and rejects symlinks/non-regular files, but there remains a narrow time-of-check/time-of-use race on platforms without `O_NOFOLLOW`. Windows reparse-point handling needs separate validation.
+- The threaded HTTP server has no explicit cap on simultaneous request threads. With an Internet tunnel enabled, a remote client can create resource pressure even without a valid token. Add a bounded request concurrency limit and socket/request timeouts without removing the feature.
+- Installer downloads (Astral uv and Ollama) still execute third-party installers without verifying a pinned vendor signature or checksum. This is a supply-chain risk, not proof of malicious behavior.
+- The private repository's installer defaults to downloading the `main` branch, not the audit branch. Do not run it during the audit; it would install the unreviewed branch.
+- The external model catalog is trusted over HTTPS but has no project-controlled signature or pinned digest. Its model repository references are constrained to Hugging Face by the parser, but downloaded model weights remain untrusted artifacts.
+
+### Test status
+
+Regression tests were added for the local-only tunnel shutdown, non-regular inbox files, and cross-origin credential stripping. They have not yet been executed because the repository's GitHub Actions jobs continue to fail before a runner is assigned (no runner ID/name or step records are returned). The tests are therefore **added but unverified**.
