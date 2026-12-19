@@ -22,13 +22,6 @@ on:
         description: "List id to install (empty = the smallest computer model in data/models.json)"
         type: string
         default: ""
-  # The same from the API, for tokens that may not start workflows directly:
-  #   gh api -X POST repos/OWNER/REPO/dispatches -f event_type=e2e -f 'client_payload[systems]=linux'
-  repository_dispatch:
-    types: [e2e]
-  schedule:
-    - cron: "0 7 * * 1"   # every Monday at 07:00 UTC, after the model list update: Linux and macOS
-
 permissions:
   contents: read
 
