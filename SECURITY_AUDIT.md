@@ -188,3 +188,7 @@ This verifies the binary against GitHub's published release digest. It does **no
 ### Updated GrokBot process hardening
 
 The runtime-state and PID protections were strengthened further: status and termination now require the exact local `uai.py` path or the `cloudflared tunnel` command, together with the recorded loopback port. Invalid/missing ports fail closed. Runtime state uses atomic replacement and restrictive permissions. These changes have regression tests, but cross-platform execution is still pending.
+
+### Functionality preservation — autostart
+
+Autostart no longer forces local-only mode in every case. If the user has an active, verified public tunnel when enabling autostart, the login entry preserves that explicitly selected remote mode. If no verified tunnel is active, autostart remains local-only. This preserves the user's chosen behavior without silently enabling a public endpoint.
