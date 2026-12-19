@@ -22,6 +22,7 @@ import re
 import secrets
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import threading
@@ -141,15 +142,27 @@ def read_inbox_file(name, inbox=None):
     if Path(name).suffix.lower() not in INBOX_EXT:
         raise BadRequest("refused: only %s files" % ", ".join(sorted(INBOX_EXT)))
     p = inbox / name
+    fd = None
     try:
-        if p.is_symlink() or not p.resolve().parent == inbox.resolve():
+        if p.is_symlink() or p.resolve().parent != inbox.resolve():
             raise BadRequest("refused: give only a file name from the inbox, no folders")
-        text = p.read_text(encoding="utf-8", errors="replace")
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        fd = os.open(str(p), flags)
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise BadRequest("refused: inbox item must be a regular file")
+        with os.fdopen(fd, "rb") as f:
+            fd = None
+            raw = f.read(MAX_FILE_CHARS * 4 + 1)
+        text = raw.decode("utf-8", "replace")
     except FileNotFoundError:
         raise BadRequest("no file named %s in the inbox" % name)
     except OSError as e:
         raise BadRequest("could not read %s (%s)" % (name, e.strerror or e))
-    cut = len(text) > MAX_FILE_CHARS
+    finally:
+        if fd is not None:
+            os.close(fd)
+    cut = len(text) > MAX_FILE_CHARS or len(raw) > MAX_FILE_CHARS * 4
     return text[:MAX_FILE_CHARS], cut
 
 
