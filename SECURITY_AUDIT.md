@@ -15,8 +15,8 @@
 3. Changed the model-update workflow commit identity to the repository owner.
 4. Disabled scheduled end-to-end runs. The E2E workflow remains manual-only because it installs Ollama, downloads a model, and executes a model during its test.
 5. Changed the model-list refresh workflow to manual-only. It has write permission because it commits model-list updates; do not run it until its external inputs and output diff have been reviewed.
-6. Disabled automatic download and execution of Cloudflare Tunnel binaries. GrokBot now requires cloudflared to be installed separately from Cloudflare's official distribution channel.
-7. Changed GrokBot autostart to local-only; it no longer automatically creates a public Cloudflare tunnel at login.
+6. Initially disabled unverified Cloudflare Tunnel downloads; later restored automatic installation with GitHub release SHA-256 verification and a user confirmation prompt.
+7. Autostart defaults to local-only, but preserves an active public tunnel only when the user explicitly enables autostart while that verified tunnel is running.
 
 ## Findings and residual risks
 
@@ -44,7 +44,7 @@
 - A Cloudflare quick tunnel can nevertheless make the endpoint reachable from the Internet. Anyone who obtains the key can submit prompts and read permitted inbox files.
 - Inbox file access blocks path traversal and symlinks, and limits extensions and size. This is positive, but the feature still expands the attack surface.
 
-**Status:** partially mitigated. Automatic binary download is disabled and autostart is local-only. Public tunneling remains an explicit opt-in feature when a user separately installs cloudflared and starts GrokBot without `--local-only`. Do not use it until a dedicated review of its lifecycle, key handling, and remote exposure is complete.
+**Status:** partially mitigated. Cloudflared downloads are now verified against GitHub's published SHA-256 release digest. Public tunneling remains an explicit opt-in feature and still exposes the bridge to the Internet; the bearer key, inbox controls and request limits reduce but do not eliminate risk.
 
 ### Medium — GitHub Actions supply-chain and write permissions
 
@@ -58,7 +58,7 @@
 
 - The inspected subprocess calls generally pass argument arrays rather than shell command strings. That reduces shell-injection risk; it does not make the called programs or downloaded inputs trusted.
 - The GrokBot HTTP handler binds to `127.0.0.1`, requires a bearer key, bounds request size, and rejects path traversal in inbox filenames.
-- The GrokBot cloudflared tarball path currently extracts only the selected file stream rather than calling `extractall`; this avoids the common archive path-traversal pattern.
+- The GrokBot cloudflared tarball path reads only one regular `cloudflared` member and never extracts archive paths to disk.
 - No confirmed credential exfiltration, hidden persistence mechanism, or malicious payload has been established in the portions reviewed. Persistence features such as optional autostart are documented and user-invoked.
 
 ## Remaining work before any safety verdict
@@ -87,7 +87,7 @@ Until the open high-risk findings are resolved, do not run `install.ps1`, `insta
 ## Newly confirmed implementation details
 
 - `uai remove` removes only models recorded in the app state and a Modelfile whose resolved path is inside the app's home directory; uninstalling Ollama is separately confirmed because it affects all Ollama models.
-- `uai grokbot` has optional autostart and process management. Autostart now uses `--local-only`; PID-file tampering and process identity checks still need a focused review.
+- `uai grokbot` has optional autostart and process management. Autostart preserves remote mode only if a verified public tunnel is active when the user enables it; otherwise it is local-only. PID-file and process identity checks have since been hardened.
 - The installer and Ollama setup paths still execute vendor-provided installers after user confirmation. Their provenance and integrity verification remain open items.
 
 ## Functional-preservation review — 2026-12-19
@@ -97,7 +97,7 @@ The audit must not turn into feature removal. The changes below are safeguards a
 - Core CLI, model detection, hardware fit calculation, model selection, Ollama installation, model download, chat, comparison, tests, removal, and local operation remain present in the branch.
 - The E2E workflow is still available through **Actions → End-to-end → Run workflow**. Only unattended schedule and repository-dispatch triggers were removed. The test itself remains available for an explicitly approved run because it installs Ollama, downloads and executes a model.
 - The model-list refresh workflow remains available through **Actions → Update model list → Run workflow**. It is manual-only because it consumes external Hugging Face/model metadata and has repository write permission. Review the resulting data diff before accepting it.
-- GrokBot remains in the project. Its local HTTP bridge and optional remote-tunnel capability remain in the code. Automatic download of the Cloudflare executable was disabled because the downloaded binary was not independently verified. A user can install Cloudflared from Cloudflare's official channel and explicitly opt into the tunnel after reviewing the exposure. Autostart is local-only by default; this does not remove the manual remote mode.
+- GrokBot remains in the project. Its local HTTP bridge and optional remote-tunnel capability remain available. Automatic Cloudflared installation is restored with GitHub SHA-256 verification. Autostart preserves the user's explicit remote choice; without an active tunnel it starts locally.
 - Installer commands were changed to use this private repository copy, and normal installer entry points remain available.
 
 **Do not describe these safeguards as permanent feature removals.** If later verification supplies artifact signatures/checksums and a safe workflow design, automation can be restored with verification gates.
@@ -108,7 +108,7 @@ The normal CI workflow remains enabled for pushes and pull requests. It runs uni
 
 ## Current branch comparison
 
-At the time of this review, `auditoria-seguridad` is 14 commits ahead of `main`, 0 commits behind. The comparison contains changes to documentation, installer repository references, the GrokBot optional tunnel installer/default, and workflow triggers. No changes were made to the core model-selection, detection, Ollama, chat, or removal modules.
+The branch comparison is updated in the latest review entry below. Changes are confined to audit documentation, installer repository references, model-update credential handling, GitHub workflow hardening, tests, and GrokBot security fixes; the model-selection, detection, Ollama, chat, and removal features remain present.
 
 ## CI runner status — 2026-12-19
 
@@ -128,7 +128,7 @@ A push to `auditoria-seguridad` triggered the normal CI workflow, but all four m
 
 - GrokBot still uses a PID file as the source of process IDs. PID reuse or a modified `run.json` could cause stop operations to target an unrelated process. The next code change should validate process identity before terminating a PID, and the state file should be created atomically with restrictive permissions.
 - The inbox path validation now bounds reads and rejects symlinks/non-regular files, but there remains a narrow time-of-check/time-of-use race on platforms without `O_NOFOLLOW`. Windows reparse-point handling needs separate validation.
-- The threaded HTTP server has no explicit cap on simultaneous request threads. With an Internet tunnel enabled, a remote client can create resource pressure even without a valid token. Add a bounded request concurrency limit and socket/request timeouts without removing the feature.
+- The threaded HTTP server now caps active request threads at 16, limits the accept backlog to 32 and applies a 15-second socket timeout. This reduces, but does not eliminate, remote resource-exhaustion risk.
 - Installer downloads (Astral uv and Ollama) still execute third-party installers without verifying a pinned vendor signature or checksum. This is a supply-chain risk, not proof of malicious behavior.
 - The private repository's installer defaults to downloading the `main` branch, not the audit branch. Do not run it during the audit; it would install the unreviewed branch.
 - The external model catalog is trusted over HTTPS but has no project-controlled signature or pinned digest. Its model repository references are constrained to Hugging Face by the parser, but downloaded model weights remain untrusted artifacts.
@@ -165,7 +165,7 @@ The latest CI jobs still terminate before any runner is assigned. GitHub returns
 
 - Add tests for malformed runtime-state files and process identity on Windows, Linux, and macOS.
 - Review installer archive extraction and temporary-file handling on Windows and POSIX in disposable environments.
-- Verify vendor signatures/checksums for uv, Ollama and Cloudflared, then restore automatic Cloudflared installation only with an integrity check.
+- Verify vendor signatures/checksums for uv and Ollama. Cloudflared now uses GitHub's published SHA-256 digest; an independent Cloudflare signature would provide stronger provenance.
 - Review the full model-update pipeline and external catalog provenance; add a signed or independently verifiable catalog manifest if a suitable signing workflow can be established.
 - Add a bounded, credential-free static-analysis and dependency-audit workflow, then resolve the GitHub runner allocation problem.
 - Run the full suite and installation/uninstallation tests in disposable VMs with network monitoring.
