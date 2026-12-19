@@ -418,14 +418,21 @@ def _process_command(pid):
 def _matches_process(pid, kind, port=None):
     if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1:
         return False
+    if port is not None:
+        try:
+            port = int(port)
+        except (TypeError, ValueError):
+            return False
+        if not 1 <= port <= 65535:
+            return False
     command = _process_command(pid).lower()
     if kind == "bridge":
         script = str(Path(__file__).resolve().parent.parent / "uai.py").lower()
         return script in command and "grokbot" in command and "serve" in command and (
-            port is None or "--port %s" % int(port) in command)
+            port is None or "--port %s" % port in command)
     if kind == "tunnel":
         return "cloudflared" in command and "tunnel" in command and (
-            port is None or "http://127.0.0.1:%s" % int(port) in command)
+            port is None or "http://127.0.0.1:%s" % port in command)
     return False
 
 
@@ -683,8 +690,8 @@ def cmd_start(args, js):
         run["url"] = url
     _save_run(run)
     time.sleep(STARTUP_CHECK_S)  # a process killed with the shell that started it dies within a moment
-    bridge_ok = _alive(run.get("bridge_pid"), "bridge")
-    tunnel_ok = args.local_only or _alive(run.get("tunnel_pid"), "tunnel")
+    bridge_ok = _alive(run.get("bridge_pid"), "bridge", run.get("port"))
+    tunnel_ok = args.local_only or _alive(run.get("tunnel_pid"), "tunnel", run.get("port"))
     if not (bridge_ok and tunnel_ok):
         dead = [n for n, ok in (("the bridge", bridge_ok), ("the link", tunnel_ok)) if not ok]
         return ollama.fail(js, "%s stopped right after starting. See %s. If you ran uai from an app or agent "
