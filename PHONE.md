@@ -73,7 +73,7 @@ No computer? Paste this into ChatGPT, Claude or Gemini on your phone. It finds t
 Help me run an uncensored AI model offline on my phone with the free PocketPal AI app.
 
 1. Ask me for my exact phone model (for example "iPhone 15 Pro" or "Galaxy S24"). Find its RAM in GB. If it comes in several RAM versions or you are not sure, ask me.
-2. Open this model list: https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/data/models.json
+2. Open this model list: https://0xcodila.com/uncensored-ai/models.json
    If that link does not open, tell me to open https://0xcodila.com/uncensored-ai/ , choose the phone section and pick a model there, then stop.
 3. Use only entries with "platform": "phone". Each has "gguf" (the Hugging Face repo), "qs" (file size in GB per quant), "ugi", "natint" and "vision".
 4. Size limit: 45% of RAM on an iPhone, 50% on Android. For each model, take its biggest quant whose size is at or under the limit. Skip models with no quant under the limit.
