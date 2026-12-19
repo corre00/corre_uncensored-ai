@@ -75,8 +75,8 @@ class NormalizeShapeTests(unittest.TestCase):
 
 class NormalizeKeyTests(unittest.TestCase):
     def test_external_display_text_strips_terminal_and_bidi_controls(self):
-        m = normalize([{"name": "\\x1b[31mModel\\x1b[0m\\u202e", "repo": "o/model",
-                        "notes": "safe\\x1b[2Jtext", "tags": {"\\x1b[32mvision": True}}])[0]
+        m = normalize([{"name": "\x1b[31mModel\x1b[0m\u202e", "repo": "o/model",
+                        "notes": "safe\x1b[2Jtext", "tags": {"\x1b[32mvision": True}}])[0]
         self.assertEqual(m.name, "Model")
         self.assertEqual(m.notes, "safetext")
         self.assertEqual(m.tags, ["vision"])
