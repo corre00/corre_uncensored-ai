@@ -247,6 +247,20 @@ class HelperTests(unittest.TestCase):
 class SpawnTests(unittest.TestCase):
     """Windows: start through WMI so an agent's shell cannot take the bridge down with it."""
 
+    def test_pid_actions_require_expected_process_identity(self):
+        with mock.patch.object(grokbot, "_process_command", return_value="python uai.py grokbot serve --port 8791"):
+            self.assertTrue(grokbot._matches_process(4242, "bridge"))
+            self.assertFalse(grokbot._matches_process(4242, "tunnel"))
+        with mock.patch.object(grokbot, "_process_command", return_value="notepad.exe"):
+            self.assertFalse(grokbot._matches_process(4242, "bridge"))
+            with mock.patch.object(grokbot.os, "kill") as kill, \
+                 mock.patch.object(grokbot.subprocess, "run") as run:
+                grokbot._kill(4242, "bridge")
+                kill.assert_not_called()
+                run.assert_not_called()
+        self.assertFalse(grokbot._matches_process("4242", "bridge"))
+        self.assertFalse(grokbot._matches_process(0, "bridge"))
+
     def test_wmi_command_line_and_pid(self):
         from unittest import mock
         seen = {}
