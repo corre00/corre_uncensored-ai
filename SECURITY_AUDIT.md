@@ -89,3 +89,23 @@ Until the open high-risk findings are resolved, do not run `install.ps1`, `insta
 - `uai remove` removes only models recorded in the app state and a Modelfile whose resolved path is inside the app's home directory; uninstalling Ollama is separately confirmed because it affects all Ollama models.
 - `uai grokbot` has optional autostart and process management. Autostart now uses `--local-only`; PID-file tampering and process identity checks still need a focused review.
 - The installer and Ollama setup paths still execute vendor-provided installers after user confirmation. Their provenance and integrity verification remain open items.
+
+## Functional-preservation review — 2026-12-19
+
+The audit must not turn into feature removal. The changes below are safeguards around automation or an optional network exposure, not removal of the core application:
+
+- Core CLI, model detection, hardware fit calculation, model selection, Ollama installation, model download, chat, comparison, tests, removal, and local operation remain present in the branch.
+- The E2E workflow is still available through **Actions → End-to-end → Run workflow**. Only unattended schedule and repository-dispatch triggers were removed. The test itself remains available for an explicitly approved run because it installs Ollama, downloads and executes a model.
+- The model-list refresh workflow remains available through **Actions → Update model list → Run workflow**. It is manual-only because it consumes external Hugging Face/model metadata and has repository write permission. Review the resulting data diff before accepting it.
+- GrokBot remains in the project. Its local HTTP bridge and optional remote-tunnel capability remain in the code. Automatic download of the Cloudflare executable was disabled because the downloaded binary was not independently verified. A user can install Cloudflared from Cloudflare's official channel and explicitly opt into the tunnel after reviewing the exposure. Autostart is local-only by default; this does not remove the manual remote mode.
+- Installer commands were changed to use this private repository copy, and normal installer entry points remain available.
+
+**Do not describe these safeguards as permanent feature removals.** If later verification supplies artifact signatures/checksums and a safe workflow design, automation can be restored with verification gates.
+
+## Safe CI validation
+
+The normal CI workflow remains enabled for pushes and pull requests. It runs unit tests, hardware detection, model listing, and installer syntax checks on Linux and Windows; it does not install Ollama or download/run a model. The macOS CI workflow remains available manually. A push to this branch can therefore run the non-installing test suite without running the risky E2E installer workflow.
+
+## Current branch comparison
+
+At the time of this review, `auditoria-seguridad` is 14 commits ahead of `main`, 0 commits behind. The comparison contains changes to documentation, installer repository references, the GrokBot optional tunnel installer/default, and workflow triggers. No changes were made to the core model-selection, detection, Ollama, chat, or removal modules.
