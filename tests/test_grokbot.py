@@ -204,6 +204,13 @@ class HelperTests(unittest.TestCase):
         with mock.patch("platform.system", return_value="Linux"), mock.patch("platform.machine", return_value="x86_64"):
             self.assertEqual(grokbot.cloudflared_asset(), "cloudflared-linux-amd64")
 
+    def test_autostart_preserves_explicit_remote_choice(self):
+        with mock.patch("platform.system", return_value="Windows"):
+            local = grokbot.autostart_content(False)
+            remote = grokbot.autostart_content(True)
+        self.assertIn("--local-only", local)
+        self.assertNotIn("--local-only", remote)
+
     def test_cloudflared_release_digest_is_required_and_verified(self):
         data = b"trusted-test-binary"
         asset = "cloudflared-linux-amd64"
