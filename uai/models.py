@@ -212,7 +212,7 @@ def _str(v):
     if _empty(v):
         return ""
     if isinstance(v, (list, tuple)):
-        return ", ".join(str(x) for x in v if not _empty(x))
+        return ", ".join(_str(x) for x in v if not _empty(x))
     if isinstance(v, dict):
         return _str(_get({_nk(k): x for k, x in v.items()}, ("name", "id", "value", "text")))
     # Model metadata is external input; strip terminal controls and bidi overrides before display.
