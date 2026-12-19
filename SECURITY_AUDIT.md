@@ -75,3 +75,17 @@
 ## Operating rule
 
 Until the open high-risk findings are resolved, do not run `install.ps1`, `install.sh`, `uai update`, `uai grokbot`, or any model download on a personal machine. Keep `main` unchanged; all remediation belongs on `auditoria-seguridad`.
+
+## Additional checks performed on 2026-12-19
+
+- Reviewed the primary Python modules for process execution, network access, filesystem writes, credential handling, and deletion behavior. No confirmed malicious payload was found in the reviewed code. Static review is not a substitute for dynamic testing.
+- Checked the GrokBot bridge's authentication, request-size limits, inbox filename validation, and archive handling. The current bridge is loopback-bound and requires a bearer key; public tunneling remains an opt-in risk.
+- Checked the model metadata parser and GGUF metadata fetch path. The GGUF metadata requests are constructed against Hugging Face's fixed resolve host, not a host taken directly from model metadata. Model repository identifiers and weights are still untrusted external input.
+- Checked the principal documentation, installer, runtime update, and workflow files for references to the original GitHub repository. No `51bodila` references remain in those checked files. The `main` branch was left unchanged.
+- Unit tests, static-analysis tools, dependency scanners, installer execution, and VM/network tests have **not** been run. No claim of safety or malware-free status is made.
+
+## Newly confirmed implementation details
+
+- `uai remove` removes only models recorded in the app state and a Modelfile whose resolved path is inside the app's home directory; uninstalling Ollama is separately confirmed because it affects all Ollama models.
+- `uai grokbot` has optional autostart and process management. Autostart now uses `--local-only`; PID-file tampering and process identity checks still need a focused review.
+- The installer and Ollama setup paths still execute vendor-provided installers after user confirmation. Their provenance and integrity verification remain open items.
