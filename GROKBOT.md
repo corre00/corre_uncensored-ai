@@ -55,7 +55,7 @@ Put the key into GrokBot's secret field `LOCAL_AI_TOKEN` and save the skill text
 | Model call | Ollama `/api/chat` with a short "do exactly the task, be brief" system message, thinking off, up to 1,500 answer tokens, and the model kept loaded. The context is the one `my-ai` already has. |
 | Time limit | Cloudflare closes a request at 100 seconds, so the bridge returns the answer so far at 85 seconds and says it stopped. |
 | One at a time | A second request waits up to 20 seconds, then gets "busy, retry". |
-| Link | A Cloudflare quick tunnel through `cloudflared`, downloaded from Cloudflare's official releases if it is missing (uai asks first). |
+| Link | A Cloudflare quick tunnel through `cloudflared`; if missing, uai asks before downloading the official GitHub release and verifies its SHA-256 digest before saving it. |
 | Always on | The bridge and the link run in the background and keep running after the command or GrokBot's session ends. `autostart on` adds a login item: the Startup folder on Windows, a LaunchAgent on macOS, a systemd user service on Linux. |
 | Files | Everything lives in `~/.uncensored-ai/grokbot`: `key.txt`, `run.json`, `new-url.txt`, logs. |
 
