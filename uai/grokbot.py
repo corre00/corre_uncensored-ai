@@ -250,6 +250,8 @@ def log_usage(seconds, final):
 
 class Bridge(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 32
+    max_request_threads = 16
 
     def __init__(self, addr, key, model=MY_AI, inbox=None, asker=None):
         self.key = key
@@ -257,7 +259,29 @@ class Bridge(ThreadingHTTPServer):
         self.inbox = inbox
         self.asker = asker or ask_model
         self.busy = threading.Lock()
+        self._request_slots = threading.BoundedSemaphore(self.max_request_threads)
         super().__init__(addr, Handler)
+
+    def get_request(self):
+        request, client_address = super().get_request()
+        request.settimeout(15)
+        return request, client_address
+
+    def process_request(self, request, client_address):
+        if not self._request_slots.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._request_slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._request_slots.release()
 
 
 class Handler(BaseHTTPRequestHandler):
