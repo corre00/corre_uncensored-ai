@@ -370,14 +370,24 @@ def _pids_path():
 
 def _load_run():
     try:
-        return json.loads(_pids_path().read_text(encoding="utf-8"))
+        data = json.loads(_pids_path().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
 def _save_run(run):
     _ensure_dir()
-    _pids_path().write_text(json.dumps(run, indent=2), encoding="utf-8")
+    path = _pids_path()
+    tmp = path.with_name(path.name + ".tmp")
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(json.dumps(run, indent=2))
+    try:
+        os.chmod(str(tmp), 0o600)
+    except OSError:
+        pass
+    os.replace(str(tmp), str(path))
 
 
 def _process_command(pid):
@@ -405,19 +415,22 @@ def _process_command(pid):
         return ""
 
 
-def _matches_process(pid, kind):
+def _matches_process(pid, kind, port=None):
     if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 1:
         return False
     command = _process_command(pid).lower()
     if kind == "bridge":
-        return "uai.py" in command and "grokbot" in command and "serve" in command
+        script = str(Path(__file__).resolve().parent.parent / "uai.py").lower()
+        return script in command and "grokbot" in command and "serve" in command and (
+            port is None or "--port %s" % int(port) in command)
     if kind == "tunnel":
-        return "cloudflared" in command and "tunnel" in command
+        return "cloudflared" in command and "tunnel" in command and (
+            port is None or "http://127.0.0.1:%s" % int(port) in command)
     return False
 
 
-def _alive(pid, kind=None):
-    if kind is None or not _matches_process(pid, kind):
+def _alive(pid, kind=None, port=None):
+    if kind is None or not _matches_process(pid, kind, port):
         return False
     if os.name == "nt":
         # _process_command already queried Win32_Process; os.kill(pid, 0) is unsafe on Windows.
@@ -429,8 +442,8 @@ def _alive(pid, kind=None):
         return False
 
 
-def _kill(pid, kind):
-    if not _matches_process(pid, kind):
+def _kill(pid, kind, port=None):
+    if not _matches_process(pid, kind, port):
         return
     try:
         if os.name == "nt":
@@ -596,8 +609,8 @@ def add_arguments(p):
 
 
 def _status(run):
-    bridge = _alive(run.get("bridge_pid"), "bridge")
-    tunnel = _alive(run.get("tunnel_pid"), "tunnel")
+    bridge = _alive(run.get("bridge_pid"), "bridge", run.get("port"))
+    tunnel = _alive(run.get("tunnel_pid"), "tunnel", run.get("port"))
     return bridge, tunnel
 
 
@@ -640,7 +653,7 @@ def cmd_start(args, js):
     # A local-only start must also close a tunnel left by a previous remote start.
     # Otherwise autostart could silently leave an old public endpoint exposed.
     if args.local_only and tunnel:
-        _kill(run.get("tunnel_pid"), "tunnel")
+        _kill(run.get("tunnel_pid"), "tunnel", run.get("port"))
         run.pop("tunnel_pid", None)
         run.pop("url", None)
         tunnel = False
@@ -703,7 +716,7 @@ def cmd_start(args, js):
 def cmd_stop(js):
     run = _load_run()
     _kill(run.get("tunnel_pid"), "tunnel")
-    _kill(run.get("bridge_pid"), "bridge")
+    _kill(run.get("bridge_pid"), "bridge", run.get("port"))
     run.pop("tunnel_pid", None)
     run.pop("bridge_pid", None)
     run.pop("url", None)
