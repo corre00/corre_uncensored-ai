@@ -89,6 +89,25 @@ def _headers(url=""):
     return h
 
 
+class _SameOriginRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Do not forward bearer credentials when a request redirects to another origin."""
+
+    @staticmethod
+    def _origin(url):
+        parts = urllib.parse.urlsplit(url)
+        port = parts.port or (443 if parts.scheme.lower() == "https" else 80)
+        return parts.scheme.lower(), (parts.hostname or "").lower(), port
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        redirected = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if redirected is not None and self._origin(req.full_url) != self._origin(newurl):
+            for collection in (redirected.headers, redirected.unredirected_hdrs):
+                for key in list(collection):
+                    if key.lower() == "authorization":
+                        del collection[key]
+        return redirected
+
+
 def fetch(url, timeout=60, retries=3):
     """GET url, return bytes. Retries network errors and 429/5xx."""
     last = None
@@ -96,7 +115,7 @@ def fetch(url, timeout=60, retries=3):
         req = urllib.request.Request(url, headers=_headers(url))
         wait = 2 * (2 ** attempt)
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
+            with urllib.request.build_opener(_SameOriginRedirectHandler()).open(req, timeout=timeout) as resp:
                 data = resp.read(MAX_BYTES + 1)
             if len(data) > MAX_BYTES:
                 raise ValueError("the file is larger than %d MB" % (MAX_BYTES // (1024 * 1024)))
