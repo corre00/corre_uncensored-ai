@@ -207,6 +207,35 @@ class HelperTests(unittest.TestCase):
         finally:
             s.close()
 
+    def test_local_only_start_closes_preexisting_public_tunnel(self):
+        from types import SimpleNamespace
+        with tempfile.TemporaryDirectory() as d:
+            inbox = Path(d) / "inbox"
+            inbox.mkdir()
+            run = {"bridge_pid": 111, "tunnel_pid": 222, "port": 8791,
+                   "url": "https://example.trycloudflare.com", "model": "my-ai"}
+            saved = {}
+
+            with mock.patch.object(ollama, "installed", return_value=True), \
+                 mock.patch.object(ollama, "start_server", return_value=True), \
+                 mock.patch.object(ollama, "local_name", return_value=True), \
+                 mock.patch.object(ollama, "list_local", return_value=["my-ai"]), \
+                 mock.patch.object(grokbot, "_ensure_dir"), \
+                 mock.patch.object(grokbot, "ensure_key"), \
+                 mock.patch.object(grokbot, "inbox_dir", return_value=inbox), \
+                 mock.patch.object(grokbot, "_load_run", return_value=run), \
+                 mock.patch.object(grokbot, "_save_run", side_effect=lambda value: saved.update(value)), \
+                 mock.patch.object(grokbot, "_status", return_value=(True, True)), \
+                 mock.patch.object(grokbot, "_kill") as kill, \
+                 mock.patch.object(grokbot, "_alive", return_value=True), \
+                 mock.patch.object(grokbot.time, "sleep"):
+                code = grokbot.cmd_start(SimpleNamespace(local_only=True, model=None, port=None, yes=False), False)
+
+            self.assertEqual(code, 0)
+            kill.assert_called_once_with(222)
+            self.assertNotIn("tunnel_pid", saved)
+            self.assertNotIn("url", saved)
+
 
 
 class SpawnTests(unittest.TestCase):
