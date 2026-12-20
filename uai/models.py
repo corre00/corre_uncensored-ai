@@ -208,6 +208,11 @@ def _bool(v):
     return bool(v)
 
 
+_ANSI_ESCAPE_RE = re.compile(
+    r"\\x1b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\\x07]*(?:\\x07|\\x1b\\\\))|\\x9b[0-?]*[ -/]*[@-~]"
+)
+
+
 def _str(v):
     if _empty(v):
         return ""
@@ -215,8 +220,10 @@ def _str(v):
         return ", ".join(_str(x) for x in v if not _empty(x))
     if isinstance(v, dict):
         return _str(_get({_nk(k): x for k, x in v.items()}, ("name", "id", "value", "text")))
-    # Model metadata is external input; strip terminal controls and bidi overrides before display.
-    return re.sub(r"[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]", "", str(v)).strip()
+    # Model metadata is external input. Remove complete ANSI sequences before
+    # stripping remaining control and bidirectional formatting characters.
+    text = _ANSI_ESCAPE_RE.sub("", str(v))
+    return re.sub(r"[\\x00-\\x1f\\x7f-\\x9f\\u202a-\\u202e\\u2066-\\u2069]", "", text).strip()
 
 
 def _tags(v):

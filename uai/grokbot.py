@@ -151,6 +151,10 @@ def read_inbox_file(name, inbox=None):
     try:
         if p.is_symlink() or p.resolve().parent != inbox.resolve():
             raise BadRequest("refused: give only a file name from the inbox, no folders")
+        # On Windows, opening a directory can fail with EACCES before fstat;
+        # reject it here for a consistent, explicit non-regular-file response.
+        if p.is_dir():
+            raise BadRequest("refused: inbox item must be a regular file")
         flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
         fd = os.open(str(p), flags)
         info = os.fstat(fd)
