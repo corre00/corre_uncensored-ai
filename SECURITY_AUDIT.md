@@ -216,3 +216,8 @@ External model names, notes, labels and tags are now sanitized to remove termina
 - Ollama remote-host configuration still needs review and an explicit warning when prompts leave the local machine.
 
 Current assessment: source fixes and the non-installing test matrix are validated. Security is still NOT CERTIFIED; successful unit tests do not prove that third-party installers or model artifacts are safe.
+
+
+### Final CI confirmation — 2026-12-20
+
+CI run 72 for commit 78c0a31190e6db0bf9e555132d1687754978cea2 completed successfully. The new Python compileall step passed on Ubuntu and Windows; all four platform/Python jobs again passed the 315-test suite, hardware detection, model listing, and installer syntax checks. The Windows README command now uses the installer's documented PowerShell execution-policy bypass. This remains a syntax-and-unit-test validation, not a real installation test.
