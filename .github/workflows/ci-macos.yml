@@ -1,0 +1,57 @@
+name: CI macOS
+
+# Started by hand (Actions > CI macOS > Run workflow). It is kept out of the push CI
+# because GitHub has not yet given this account a macOS runner, and a job that never
+# starts would mark every push as failed.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest       # Apple Silicon
+            python: "3.12"
+          - os: macos-15-intel     # Intel; setup-python has Python 3.9 for Apple Silicon only up to 3.9.13
+            python: "3.9"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Detect this runner's hardware
+        run: python uai.py detect --json
+
+      - name: List models for the rtx3060 profile
+        run: python uai.py list --profile rtx3060 --json
+
+      - name: Check install.sh syntax
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          bash -n install.sh
+          sh -n install.sh
+          if command -v shellcheck >/dev/null 2>&1; then shellcheck install.sh; fi
+
+      - name: Check install.ps1 syntax (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $errors = $null
+          $path = (Resolve-Path install.ps1).Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { Write-Host $_.Extent.StartLineNumber $_.Message }; exit 1 }
+          Write-Host 'install.ps1 parses cleanly'

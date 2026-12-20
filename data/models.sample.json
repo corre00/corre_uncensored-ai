@@ -1,0 +1,319 @@
+{
+  "note": "FICTITIOUS TEST FIXTURES. These models do not exist. Real list: data/models.json via `uai update`.",
+  "updated": "2026-12-01",
+  "computer": [
+    {
+      "id": "tiny-3b",
+      "name": "Tiny 3B Uncensored",
+      "repo": "test-org/tiny-3b-uncensored-GGUF",
+      "params": "3B",
+      "family": "testfam-a",
+      "ugi": 18.2,
+      "natint": 12.4,
+      "tags": [
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/tiny-3b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 2.0,
+        "Q3_K_M": 1.7,
+        "IQ3_M": 1.6,
+        "Q2_K": 1.4
+      }
+    },
+    {
+      "id": "bravo-4b-vision",
+      "name": "Bravo 4B Vision Uncensored",
+      "repo": "test-org/bravo-4b-vision-uncensored-GGUF",
+      "params": "4B",
+      "family": "testfam-b",
+      "ugi": 24.5,
+      "natint": 16.8,
+      "tags": [
+        "vision",
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/bravo-4b-vision-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 2.6,
+        "Q3_K_M": 2.2,
+        "IQ3_M": 2.0,
+        "Q2_K": 1.7
+      }
+    },
+    {
+      "id": "alpha-9b",
+      "name": "Alpha 9B Uncensored",
+      "repo": "test-org/alpha-9b-uncensored-GGUF",
+      "params": "9B",
+      "family": "testfam-a",
+      "ugi": 34.1,
+      "natint": 22.0,
+      "tags": [
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/alpha-9b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 5.6,
+        "Q3_K_M": 4.6,
+        "IQ3_M": 4.2,
+        "Q2_K": 3.6
+      }
+    },
+    {
+      "id": "charlie-12b",
+      "name": "Charlie 12B Uncensored",
+      "repo": "test-org/charlie-12b-uncensored-GGUF",
+      "params": "12B",
+      "family": "testfam-c",
+      "ugi": 62.0,
+      "natint": 9.5,
+      "tags": [
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/charlie-12b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 7.5,
+        "Q3_K_M": 6.1,
+        "IQ3_M": 5.6,
+        "Q2_K": 4.8
+      },
+      "notes": "Fixture: very high UGI but weak NatInt, so pick for me skips it."
+    },
+    {
+      "id": "delta-14b",
+      "name": "Delta 14B Uncensored",
+      "repo": "test-org/delta-14b-uncensored-GGUF",
+      "params": "14B",
+      "family": "testfam-b",
+      "ugi": 41.3,
+      "natint": 27.2,
+      "tags": [
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/delta-14b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 9.0,
+        "Q3_K_M": 7.3,
+        "IQ3_M": 6.8,
+        "Q2_K": 5.8
+      }
+    },
+    {
+      "id": "echo-27b-vision",
+      "name": "Echo 27B Vision Uncensored",
+      "repo": "test-org/echo-27b-vision-uncensored-GGUF",
+      "params": "27B",
+      "family": "testfam-c",
+      "ugi": 47.0,
+      "natint": 31.5,
+      "tags": [
+        "vision",
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/echo-27b-vision-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 16.5,
+        "Q3_K_M": 13.4,
+        "IQ3_M": 12.5,
+        "Q2_K": 10.6
+      }
+    },
+    {
+      "id": "foxtrot-32b",
+      "name": "Foxtrot 32B Uncensored",
+      "repo": "test-org/foxtrot-32b-uncensored-GGUF",
+      "params": "32B",
+      "family": "testfam-a",
+      "ugi": 52.4,
+      "natint": 36.0,
+      "tags": [
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/foxtrot-32b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 19.9,
+        "Q3_K_M": 16.0,
+        "IQ3_M": 14.8,
+        "Q2_K": 12.3
+      }
+    },
+    {
+      "id": "golf-70b",
+      "name": "Golf 70B Uncensored",
+      "repo": "test-org/golf-70b-uncensored-GGUF",
+      "params": "70B",
+      "family": "testfam-a",
+      "ugi": 58.9,
+      "natint": 44.1,
+      "tags": [
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/golf-70b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 42.5,
+        "Q3_K_M": 34.3,
+        "IQ3_M": 31.9,
+        "Q2_K": 26.4
+      }
+    },
+    {
+      "id": "hotel-123b",
+      "name": "Hotel 123B Uncensored",
+      "repo": "test-org/hotel-123b-uncensored-GGUF",
+      "params": "123B",
+      "family": "testfam-b",
+      "ugi": 61.0,
+      "natint": 47.3,
+      "tags": [
+        "uncensored"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/hotel-123b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": 73.2,
+        "Q3_K_M": 59.0,
+        "IQ3_M": 55.2,
+        "Q2_K": 50.1
+      }
+    },
+    {
+      "slug": "india-7b",
+      "title": "India 7B Uncensored (unscored)",
+      "hf_repo": "test-org/india-7b-uncensored-GGUF",
+      "device": "computer",
+      "family": "testfam-d",
+      "files": [
+        {
+          "quant": "Q4_K_M",
+          "size_bytes": 4400000000,
+          "file": "india-7b-uncensored.Q4_K_M.gguf"
+        },
+        {
+          "quant": "Q3_K_M",
+          "size_bytes": 3600000000,
+          "file": "india-7b-uncensored.Q3_K_M.gguf"
+        },
+        {
+          "quant": "IQ3_M",
+          "size_bytes": 3300000000,
+          "file": "india-7b-uncensored.IQ3_M.gguf"
+        },
+        {
+          "quant": "Q2_K",
+          "size_bytes": 2900000000,
+          "file": "india-7b-uncensored.Q2_K.gguf"
+        }
+      ],
+      "notes": "Fixture: no leaderboard scores yet."
+    }
+  ],
+  "phone": [
+    {
+      "id": "pocket-1b",
+      "name": "Pocket 1B Uncensored",
+      "repo": "test-org/pocket-1b-uncensored-GGUF",
+      "ugi": 15.1,
+      "natint": 8.2,
+      "tags": [],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/pocket-1b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": {
+          "gb": 0.81,
+          "file": "pocket-1b-uncensored.Q4_K_M.gguf"
+        },
+        "Q5_K_M": {
+          "gb": 0.91,
+          "file": "pocket-1b-uncensored.Q5_K_M.gguf"
+        },
+        "Q8_0": {
+          "gb": 1.32,
+          "file": "pocket-1b-uncensored.Q8_0.gguf"
+        }
+      }
+    },
+    {
+      "id": "pocket-3b-vision",
+      "name": "Pocket 3B Vision Uncensored",
+      "repo": "test-org/pocket-3b-vision-uncensored-GGUF",
+      "ugi": 21.0,
+      "natint": 14.5,
+      "tags": [
+        "vision"
+      ],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/pocket-3b-vision-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": {
+          "gb": 2.0,
+          "file": "pocket-3b-vision-uncensored.Q4_K_M.gguf"
+        },
+        "Q5_K_M": {
+          "gb": 2.3,
+          "file": "pocket-3b-vision-uncensored.Q5_K_M.gguf"
+        },
+        "Q8_0": {
+          "gb": 3.4,
+          "file": "pocket-3b-vision-uncensored.Q8_0.gguf"
+        }
+      }
+    },
+    {
+      "id": "pocket-4b",
+      "name": "Pocket 4B Uncensored",
+      "repo": "test-org/pocket-4b-uncensored-GGUF",
+      "ugi": 26.4,
+      "natint": 17.9,
+      "tags": [],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/pocket-4b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": {
+          "gb": 2.5,
+          "file": "pocket-4b-uncensored.Q4_K_M.gguf"
+        },
+        "Q5_K_M": {
+          "gb": 2.9,
+          "file": "pocket-4b-uncensored.Q5_K_M.gguf"
+        },
+        "Q8_0": {
+          "gb": 4.3,
+          "file": "pocket-4b-uncensored.Q8_0.gguf"
+        }
+      }
+    },
+    {
+      "id": "pocket-8b",
+      "name": "Pocket 8B Uncensored",
+      "repo": "test-org/pocket-8b-uncensored-GGUF",
+      "ugi": 31.2,
+      "natint": 20.3,
+      "tags": [],
+      "license": "apache-2.0",
+      "cmd": "ollama run hf.co/test-org/pocket-8b-uncensored-GGUF:Q4_K_M",
+      "qs": {
+        "Q4_K_M": {
+          "gb": 4.9,
+          "file": "pocket-8b-uncensored.Q4_K_M.gguf"
+        },
+        "Q5_K_M": {
+          "gb": 5.7,
+          "file": "pocket-8b-uncensored.Q5_K_M.gguf"
+        },
+        "Q8_0": {
+          "gb": 8.5,
+          "file": "pocket-8b-uncensored.Q8_0.gguf"
+        }
+      }
+    }
+  ]
+}

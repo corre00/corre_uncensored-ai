@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run per branch at a time. On main a started run is never cancelled, so every
+# result shows up. A newer push only replaces a run that has not started yet.
+# Other branches and pull requests still cancel older runs.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS runs in its own workflow (ci-macos.yml), started by hand: on this account
+        # GitHub has not given a macOS runner to any job yet, and a job that never starts
+        # marks every push as failed.
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.9", "3.12"]
+        exclude:
+          # ubuntu-latest is Ubuntu 26.04, and actions/setup-python has no Python 3.9 build for it.
+          - os: ubuntu-latest
+            python: "3.9"
+        include:
+          # So Python 3.9 on Linux runs on the newest Ubuntu that has it.
+          - os: ubuntu-24.04
+            python: "3.9"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+
+      - name: Unit tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Detect this runner's hardware
+        run: python uai.py detect --json
+
+      - name: List models for the rtx3060 profile
+        run: python uai.py list --profile rtx3060 --json
+
+      - name: Check install.sh syntax
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          bash -n install.sh
+          sh -n install.sh
+          if command -v shellcheck >/dev/null 2>&1; then shellcheck install.sh; fi
+
+      - name: Check install.ps1 syntax (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $errors = $null
+          $path = (Resolve-Path install.ps1).Path
+          [void][System.Management.Automation.Language.Parser]::ParseFile($path, [ref]$null, [ref]$errors)
+          if ($errors) { $errors | ForEach-Object { Write-Host $_.Extent.StartLineNumber $_.Message }; exit 1 }
+          Write-Host 'install.ps1 parses cleanly'

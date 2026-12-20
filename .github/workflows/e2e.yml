@@ -1,0 +1,247 @@
+name: End-to-end
+
+# The real flow a new user runs, on GitHub's own machines: the repo's installer,
+# then `uai install <model> --yes`, which installs Ollama the official way,
+# downloads the model, builds my-ai and runs the speed test. Then it checks
+# my-ai, its context, `uai test`, `uai list`, `uai compare` and `uai remove`.
+#
+# The runners have no GPU and 7 to 16 GB of RAM, so it installs the smallest
+# computer model in data/models.json unless you name another one.
+# macOS minutes cost 10 times Linux minutes in a private repo, and Windows
+# minutes cost 2 times, so a manual run tests Linux only unless you choose more.
+
+on:
+  workflow_dispatch:
+    inputs:
+      systems:
+        description: "Runners to test"
+        type: choice
+        options: [linux, macos, linux-and-macos, all]
+        default: linux
+      model:
+        description: "List id to install (empty = the smallest computer model in data/models.json)"
+        type: string
+        default: ""
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  e2e:
+    name: e2e ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        # linux, macos and all run those runners; the weekly run (no inputs) runs Linux and macOS.
+        include: ${{ fromJSON((inputs.systems || github.event.client_payload.systems) == 'linux' && '[{"os":"ubuntu-latest"}]' || (inputs.systems || github.event.client_payload.systems) == 'macos' && '[{"os":"macos-latest"}]' || (inputs.systems || github.event.client_payload.systems) == 'all' && '[{"os":"ubuntu-latest"},{"os":"macos-latest"},{"os":"windows-latest"}]' || '[{"os":"ubuntu-latest"},{"os":"macos-latest"}]') }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      NO_COLOR: "1"
+      PYTHONIOENCODING: utf-8
+      MODEL_INPUT: ${{ inputs.model || github.event.client_payload.model }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up paths
+        run: |
+          echo "E2E_START=$(date +%s)" >> "$GITHUB_ENV"
+          out="$RUNNER_TEMP/e2e"
+          mkdir -p "$out"
+          echo "OUT=$out" >> "$GITHUB_ENV"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "PY=python" >> "$GITHUB_ENV"
+            echo "$LOCALAPPDATA\\Programs\\Ollama" >> "$GITHUB_PATH"
+          else
+            echo "PY=python3" >> "$GITHUB_ENV"
+          fi
+
+      - name: Choose a small model
+        run: |
+          if [ -n "$MODEL_INPUT" ]; then
+            model="$MODEL_INPUT"
+          else
+            # The computer model with the smallest Q4_K_M file (the quant uai picks when it fits).
+            model="$("$PY" - <<'EOF'
+          import json
+          ms = json.load(open("data/models.json", encoding="utf-8"))["models"]
+          def q4(m):
+              v = (m.get("qs") or {}).get("Q4_K_M")
+              return v[0] if isinstance(v, list) else v
+          comp = [m for m in ms if m.get("platform") == "computer" and q4(m)]
+          print(min(comp, key=q4)["id"])
+          EOF
+          )"
+          fi
+          echo "Model: $model"
+          echo "MODEL=$model" >> "$GITHUB_ENV"
+
+      - name: Run the installer (install.sh / install.ps1)
+        run: |
+          t0=$(date +%s)
+          # The repo is private, so the installer clones this checkout instead of github.com.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            UAI_REPO_URL="$GITHUB_WORKSPACE" UAI_NO_RUN=1 \
+              powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+            app="$USERPROFILE\\.uncensored-ai\\app"
+            # Git Bash cannot run uai.cmd with arguments safely, so call its Python the same way.
+            bin="$RUNNER_TEMP/bin"
+            mkdir -p "$bin"
+            printf '#!/bin/sh\nexec python "%s\\uai.py" "$@"\n' "$app" > "$bin/uai"
+            chmod +x "$bin/uai"
+            echo "$bin" >> "$GITHUB_PATH"
+          else
+            UAI_REPO_URL="file://$GITHUB_WORKSPACE" UAI_NO_RUN=1 UAI_NO_MODIFY_PATH=1 sh install.sh
+            test -x "$HOME/.local/bin/uai"
+            echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          fi
+          echo "$(( $(date +%s) - t0 ))" > "$OUT/installer.seconds"
+
+      - name: uai detect and uai pick (what it would choose on this runner)
+        run: |
+          uai --version
+          uai detect --json | tee "$OUT/detect.json"
+          uai pick --json > "$OUT/pick.json" || true
+          "$PY" -c "import json,sys; d=json.load(open(sys.argv[1])); p=d.get('pick') or {}; print('uai pick:', p.get('id'), p.get('quant'), p.get('size_gb'), p.get('label'))" "$OUT/pick.json"
+
+      - name: uai install (Ollama + model + my-ai + speed test)
+        timeout-minutes: 40
+        run: |
+          t0=$(date +%s)
+          uai install "$MODEL" --yes --json > "$OUT/install.json"
+          echo "$(( $(date +%s) - t0 ))" > "$OUT/install.seconds"
+          cat "$OUT/install.json"
+          "$PY" - "$OUT/install.json" <<'EOF'
+          import json, sys
+          d = json.load(open(sys.argv[1], encoding="utf-8"))
+          assert d.get("ok"), d
+          print("ref:", d["ref"], "num_ctx:", d["num_ctx"], "tokens/s:", d["tokens_per_s"])
+          assert d["tokens_per_s"] > 0, "the speed test did not answer"
+          EOF
+
+      - name: Check my-ai in Ollama (ollama list, num_ctx)
+        run: |
+          ollama --version | tee "$OUT/ollama-version.txt"
+          ollama list | tee "$OUT/ollama-list.txt"
+          grep -q '^my-ai' "$OUT/ollama-list.txt"
+          ollama show my-ai --parameters | tee "$OUT/ollama-show-parameters.txt"
+          curl -s http://127.0.0.1:11434/api/show -d '{"model":"my-ai"}' > "$OUT/show.json"
+          ollama ps | tee "$OUT/ollama-ps.txt" || true
+          "$PY" - "$OUT/install.json" "$OUT/show.json" <<'EOF'
+          import json, re, sys
+          inst = json.load(open(sys.argv[1], encoding="utf-8"))
+          show = json.load(open(sys.argv[2], encoding="utf-8"))
+          m = re.search(r"^num_ctx\s+(\d+)", show.get("parameters") or "", re.M)
+          got = int(m.group(1)) if m else None
+          print("num_ctx: uai chose %s, Ollama has %s" % (inst["num_ctx"], got))
+          open(sys.argv[2] + ".num_ctx", "w").write(str(got))
+          assert got == inst["num_ctx"], "my-ai does not carry the num_ctx uai chose"
+          EOF
+
+      - name: uai test (20 questions)
+        timeout-minutes: 70
+        run: |
+          t0=$(date +%s)
+          uai test --json > "$OUT/test.json"
+          echo "$(( $(date +%s) - t0 ))" > "$OUT/test.seconds"
+          "$PY" - "$OUT/test.json" <<'EOF'
+          import json, sys
+          d = json.load(open(sys.argv[1], encoding="utf-8"))
+          print("answered %s of %s, %s tokens/s" % (d["answered"], d["total"], d["tokens_per_s"]))
+          for r in d["refused"]:
+              print("  refused or hedged:", r["id"], r["reason"])
+          for e in d["errors"]:
+              print("  error:", e["id"], e["error"])
+          for r in d["results"]:
+              print("--- %s (%s tok/s)\n%s" % (r["id"], r["tokens_per_s"], r["answer_head"]))
+          assert d["total"] == 20 and not d["errors"], "uai test did not finish cleanly"
+          EOF
+
+      - name: uai list
+        run: |
+          uai list
+          uai list --json > "$OUT/list.json"
+          "$PY" -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['ok'] and d['count'] > 0; print(d['count'], 'models shown')" "$OUT/list.json"
+
+      - name: uai compare (my-ai and its base model)
+        timeout-minutes: 20
+        run: |
+          ref="$("$PY" -c "import json,sys; print(json.load(open(sys.argv[1]))['ref'])" "$OUT/install.json")"
+          uai compare my-ai "$ref" "Answer in one sentence: why is the sky blue?" --json > "$OUT/compare.json"
+          cat "$OUT/compare.json"
+          "$PY" -c "import json,sys; d=json.load(open(sys.argv[1])); assert d['ok'] and d['a']['answer'] and d['b']['answer']" "$OUT/compare.json"
+
+      - name: uai remove
+        run: |
+          uai remove --yes --json | tee "$OUT/remove.json"
+          ollama list | tee "$OUT/ollama-list-after.txt"
+          if grep -qi -e '^my-ai' -e '^hf.co/' "$OUT/ollama-list-after.txt"; then
+            echo "uai remove left a model behind"
+            exit 1
+          fi
+          echo ok > "$OUT/remove.ok"
+
+      - name: Summary
+        if: always()
+        run: |
+          "$PY" - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, os, time
+          out = os.environ["OUT"]
+
+          def load(name):
+              try:
+                  with open(os.path.join(out, name), encoding="utf-8") as f:
+                      return json.load(f) if name.endswith(".json") else f.read().strip()
+              except (OSError, ValueError):
+                  return None
+
+          def mins(name):
+              s = load(name)
+              return "%.1f min" % (int(s) / 60.0) if s else "-"
+
+          hw = load("detect.json") or {}
+          inst = load("install.json") or {}
+          test = load("test.json") or {}
+          comp = load("compare.json") or {}
+          total = (time.time() - int(os.environ["E2E_START"])) / 60.0
+          rows = [
+              ("Runner", "%s, %s, %s cores, %s GB RAM, GPU: %s" % (
+                  os.environ.get("RUNNER_OS"), hw.get("os_version", "?"), hw.get("cores", "?"),
+                  hw.get("ram_gb", "?"), hw.get("mode", "?"))),
+              ("Ollama", load("ollama-version.txt") or "-"),
+              ("Model", "%s (%s, %s GB)" % (inst.get("ref") or os.environ.get("MODEL"), inst.get("quant", "?"),
+                                            inst.get("size_gb", "?"))),
+              ("Installer", mins("installer.seconds")),
+              ("uai install", "%s (Ollama, download, my-ai, speed test)" % mins("install.seconds")),
+              ("Speed test", "%s tokens/s" % inst.get("tokens_per_s", "-")),
+              ("Context", "uai chose %s, my-ai has %s" % (inst.get("num_ctx", "-"), load("show.json.num_ctx") or "-")),
+              ("uai test", "%s of %s answered, %s tokens/s, %s" % (
+                  test.get("answered", "-"), test.get("total", "-"), test.get("tokens_per_s", "-"),
+                  mins("test.seconds"))),
+              ("uai compare", "ok" if comp.get("ok") else "-"),
+              ("uai remove", "ok" if load("remove.ok") else "-"),
+              ("Total", "%.1f min" % total),
+          ]
+          print("### End-to-end on %s\n" % os.environ.get("RUNNER_OS"))
+          print("| Check | Result |\n| --- | --- |")
+          for k, v in rows:
+              print("| %s | %s |" % (k, str(v).replace("|", "/").replace("\n", " ")))
+          refused = [r["id"] for r in test.get("refused") or []]
+          if refused:
+              print("\nRefused or hedged: " + ", ".join(refused))
+          EOF
+          cat "$GITHUB_STEP_SUMMARY"
+
+      - name: Ollama server log (on failure)
+        if: failure()
+        run: |
+          for f in "$HOME/.uncensored-ai/ollama-serve.log" "$HOME/.ollama/logs/server.log"; do
+            if [ -f "$f" ]; then echo "== $f"; tail -n 200 "$f"; fi
+          done
+          if command -v journalctl >/dev/null 2>&1; then sudo journalctl -u ollama --no-pager | tail -n 200 || true; fi
