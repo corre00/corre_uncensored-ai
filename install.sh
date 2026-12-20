@@ -116,8 +116,30 @@ have_git() {
   return 0
 }
 
+github_token() {
+  if [ -n "${GH_TOKEN:-}" ]; then printf '%s' "$GH_TOKEN"; return 0; fi
+  if [ -n "${GITHUB_TOKEN:-}" ]; then printf '%s' "$GITHUB_TOKEN"; return 0; fi
+  if have gh; then gh auth token 2>/dev/null && return 0; fi
+  return 1
+}
+
 download() {
-  # download <url> <output file>
+  # download <url> <output file>; authenticate private GitHub archive URLs when possible.
+  case "$1" in
+    https://github.com/corre00/corre-uncensored-ai/archive/*)
+      token="$(github_token || true)"
+      if [ -n "$token" ]; then
+        if have curl; then
+          curl -fsSL --retry 3 --connect-timeout 20 -H "Authorization: Bearer $token" -o "$2" "$1"
+        elif have wget; then
+          wget -q --tries=3 --timeout=30 --header="Authorization: Bearer $token" -O "$2" "$1"
+        else
+          die "Neither curl nor wget was found. Install one of them and run the installer again."
+        fi
+        return $?
+      fi
+      ;;
+  esac
   if have curl; then
     curl -fsSL --retry 3 --connect-timeout 20 -o "$2" "$1"
   elif have wget; then
