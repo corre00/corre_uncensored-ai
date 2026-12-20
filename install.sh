@@ -19,12 +19,14 @@
 #   UAI_MODEL=<id>         then install this model from the list (uai install <id>) instead of the setup
 #   UAI_NO_MODIFY_PATH=1   do not edit your shell startup file
 #   UAI_HOME=/some/dir     put the app somewhere other than ~/.uncensored-ai
-#   UAI_REPO_URL, UAI_ZIP_URL   use a fork or mirror instead of the main repo
+#   UAI_REPO_URL, UAI_ZIP_URL   use a fork or mirror instead of the configured repo
+#   UAI_BRANCH               branch to install (default: auditoria-seguridad)
 
 set -eu
 
 REPO_URL="${UAI_REPO_URL:-https://github.com/corre00/corre-uncensored-ai.git}"
-ZIP_URL="${UAI_ZIP_URL:-https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/auditoria-seguridad.zip}"
+UAI_BRANCH="${UAI_BRANCH:-auditoria-seguridad}"
+ZIP_URL="${UAI_ZIP_URL:-https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/$UAI_BRANCH.zip}"
 UV_INSTALLER_URL="https://astral.sh/uv/install.sh"
 WINDOWS_CMD="powershell -ExecutionPolicy Bypass -File install.ps1"
 MARKER="uncensored-ai launcher (made by install.sh)"
@@ -233,7 +235,7 @@ fetch_fresh_copy() {
   HOW_FETCHED=""
   if have_git; then
     say "  Downloading with git..."
-    if GIT_TERMINAL_PROMPT=0 git clone --quiet --depth 1 "$REPO_URL" "$new_dir" </dev/null; then
+    if GIT_TERMINAL_PROMPT=0 git clone --quiet --depth 1 --single-branch --branch "$UAI_BRANCH" "$REPO_URL" "$new_dir" </dev/null; then
       HOW_FETCHED="git clone"
     else
       warn "git clone failed, trying the zip download instead."
@@ -263,14 +265,17 @@ fetch_fresh_copy() {
 ensure_app() {
   step "Getting the app into $(pretty "$APP_DIR")"
   if [ -d "$APP_DIR/.git" ] && have_git; then
-    if GIT_TERMINAL_PROMPT=0 git -C "$APP_DIR" pull --ff-only --quiet </dev/null; then
-      ok "Updated (git pull)"
-      done_add "App: updated $(pretty "$APP_DIR") with git pull"
-    else
-      warn "Could not update with git pull (offline, or files were changed there). Keeping the current copy."
-      done_add "App: kept the current copy in $(pretty "$APP_DIR") (update failed)"
+    # Never pull the repository default branch. Refuse to switch a modified tree.
+    if ! git -C "$APP_DIR" diff --quiet || ! git -C "$APP_DIR" diff --cached --quiet || [ -n "$(git -C "$APP_DIR" ls-files --others --exclude-standard)" ]; then
+      die "The existing app folder has local changes. Back it up or move it aside before updating: $(pretty "$APP_DIR")"
     fi
-    [ -f "$APP_DIR/uai.py" ] || die "$(pretty "$APP_DIR") has no uai.py. Delete that folder and run the installer again."
+    GIT_TERMINAL_PROMPT=0 git -C "$APP_DIR" fetch --depth 1 origin "$UAI_BRANCH" </dev/null \
+      || die "Could not fetch branch '$UAI_BRANCH'. Check repository access and credentials."
+    git -C "$APP_DIR" checkout --quiet -B "$UAI_BRANCH" FETCH_HEAD \
+      || die "Could not switch the existing checkout to '$UAI_BRANCH'."
+    [ -f "$APP_DIR/uai.py" ] || die "$(pretty "$APP_DIR") has no uai.py. Check the selected branch."
+    ok "Updated from branch $UAI_BRANCH"
+    done_add "App: updated $(pretty "$APP_DIR") from branch $UAI_BRANCH"
     return 0
   fi
 
