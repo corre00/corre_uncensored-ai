@@ -1,7 +1,7 @@
 #!/bin/sh
 # uncensored-ai installer for macOS and Linux.
 #
-#   bash ./install.sh
+#   curl -fsSL https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.sh | bash
 #
 # What it does (safe to run again, it only updates what it made):
 #   1. Makes sure Python 3.9 or newer exists. If not, it installs uv with the
@@ -19,7 +19,7 @@
 #   UAI_MODEL=<id>         then install this model from the list (uai install <id>) instead of the setup
 #   UAI_NO_MODIFY_PATH=1   do not edit your shell startup file
 #   UAI_HOME=/some/dir     put the app somewhere other than ~/.uncensored-ai
-#   UAI_REPO_URL, UAI_ZIP_URL   use a fork or mirror instead of the configured repo
+#   UAI_REPO_URL, UAI_ZIP_URL   use a fork or mirror instead of the main repo
 #   UAI_BRANCH               branch to install (default: auditoria-seguridad)
 
 set -eu
@@ -28,7 +28,7 @@ REPO_URL="${UAI_REPO_URL:-https://github.com/corre00/corre-uncensored-ai.git}"
 UAI_BRANCH="${UAI_BRANCH:-auditoria-seguridad}"
 ZIP_URL="${UAI_ZIP_URL:-https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/$UAI_BRANCH.zip}"
 UV_INSTALLER_URL="https://astral.sh/uv/install.sh"
-WINDOWS_CMD="powershell -ExecutionPolicy Bypass -File install.ps1"
+WINDOWS_CMD="irm https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.ps1 | iex"
 MARKER="uncensored-ai launcher (made by install.sh)"
 PATH_MARKER="# added by the uncensored-ai installer"
 
@@ -116,30 +116,8 @@ have_git() {
   return 0
 }
 
-github_token() {
-  if [ -n "${GH_TOKEN:-}" ]; then printf '%s' "$GH_TOKEN"; return 0; fi
-  if [ -n "${GITHUB_TOKEN:-}" ]; then printf '%s' "$GITHUB_TOKEN"; return 0; fi
-  if have gh; then gh auth token 2>/dev/null && return 0; fi
-  return 1
-}
-
 download() {
-  # download <url> <output file>; authenticate private GitHub archive URLs when possible.
-  case "$1" in
-    https://github.com/corre00/corre-uncensored-ai/archive/*)
-      token="$(github_token || true)"
-      if [ -n "$token" ]; then
-        if have curl; then
-          curl -fsSL --retry 3 --connect-timeout 20 -H "Authorization: Bearer $token" -o "$2" "$1"
-        elif have wget; then
-          wget -q --tries=3 --timeout=30 --header="Authorization: Bearer $token" -O "$2" "$1"
-        else
-          die "Neither curl nor wget was found. Install one of them and run the installer again."
-        fi
-        return $?
-      fi
-      ;;
-  esac
+  # download <url> <output file>
   if have curl; then
     curl -fsSL --retry 3 --connect-timeout 20 -o "$2" "$1"
   elif have wget; then
@@ -281,23 +259,22 @@ fetch_fresh_copy() {
     mv "$src_dir" "$new_dir"
     HOW_FETCHED="zip download"
   fi
-  [ -f "$new_dir/uai.py" ] || die "The downloaded copy has no uai.py. Please report this at github.com/corre00/corre-uncensored-ai/issues"
+  [ -f "$new_dir/uai.py" ] || die "The downloaded copy has no uai.py. Please report this at github.com/51bodila/all-uncensored-ai/issues"
 }
 
 ensure_app() {
   step "Getting the app into $(pretty "$APP_DIR")"
   if [ -d "$APP_DIR/.git" ] && have_git; then
-    # Never pull the repository default branch. Refuse to switch a modified tree.
     if ! git -C "$APP_DIR" diff --quiet || ! git -C "$APP_DIR" diff --cached --quiet || [ -n "$(git -C "$APP_DIR" ls-files --others --exclude-standard)" ]; then
       die "The existing app folder has local changes. Back it up or move it aside before updating: $(pretty "$APP_DIR")"
     fi
     GIT_TERMINAL_PROMPT=0 git -C "$APP_DIR" fetch --depth 1 origin "$UAI_BRANCH" </dev/null \
-      || die "Could not fetch branch '$UAI_BRANCH'. Check repository access and credentials."
+      || die "Could not fetch branch '$UAI_BRANCH'. Check GitHub access and credentials."
     git -C "$APP_DIR" checkout --quiet -B "$UAI_BRANCH" FETCH_HEAD \
-      || die "Could not switch the existing checkout to '$UAI_BRANCH'."
-    [ -f "$APP_DIR/uai.py" ] || die "$(pretty "$APP_DIR") has no uai.py. Check the selected branch."
+      || die "Could not switch the existing app to branch '$UAI_BRANCH'."
     ok "Updated from branch $UAI_BRANCH"
     done_add "App: updated $(pretty "$APP_DIR") from branch $UAI_BRANCH"
+    [ -f "$APP_DIR/uai.py" ] || die "$(pretty "$APP_DIR") has no uai.py. Delete that folder and run the installer again."
     return 0
   fi
 
