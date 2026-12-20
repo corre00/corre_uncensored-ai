@@ -28,7 +28,7 @@
 
     $RepoUrl = 'https://github.com/corre00/corre-uncensored-ai.git'
     if ($env:UAI_REPO_URL) { $RepoUrl = $env:UAI_REPO_URL }
-    $ZipUrl = 'https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/main.zip'
+    $ZipUrl = 'https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/auditoria-seguridad.zip'
     if ($env:UAI_ZIP_URL) { $ZipUrl = $env:UAI_ZIP_URL }
     $UvInstallCommand = 'irm https://astral.sh/uv/install.ps1 | iex'
     $UnixCommand = 'bash ./install.sh'
