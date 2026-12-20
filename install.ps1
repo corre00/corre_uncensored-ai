@@ -20,7 +20,8 @@
 #   UAI_NO_RUN=1          do everything except starting uai at the end
 #   UAI_MODEL=<id>        then install this model from the list (uai install <id>) instead of the setup
 #   UAI_HOME=C:\some\dir  use another folder instead of %USERPROFILE%\.uncensored-ai
-#   UAI_REPO_URL, UAI_ZIP_URL   use a fork or mirror instead of the main repo
+#   UAI_REPO_URL, UAI_ZIP_URL   use a fork or mirror instead of the configured repo
+#   UAI_BRANCH              branch to install (default: auditoria-seguridad)
 
 & {
     $ErrorActionPreference = 'Stop'
@@ -28,7 +29,9 @@
 
     $RepoUrl = 'https://github.com/corre00/corre-uncensored-ai.git'
     if ($env:UAI_REPO_URL) { $RepoUrl = $env:UAI_REPO_URL }
-    $ZipUrl = 'https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/auditoria-seguridad.zip'
+    $UaiBranch = 'auditoria-seguridad'
+    if ($env:UAI_BRANCH) { $UaiBranch = $env:UAI_BRANCH }
+    $ZipUrl = "https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/$UaiBranch.zip"
     if ($env:UAI_ZIP_URL) { $ZipUrl = $env:UAI_ZIP_URL }
     $UvInstallCommand = 'irm https://astral.sh/uv/install.ps1 | iex'
     $UnixCommand = 'bash ./install.sh'
@@ -191,7 +194,7 @@
         $newDir = Join-Path $TmpDir 'app'
         if ($State.GitExe) {
             Write-Host '  Downloading with git...'
-            if (Invoke-Git @('clone', '--quiet', '--depth', '1', $RepoUrl, $newDir)) {
+            if (Invoke-Git @('clone', '--quiet', '--depth', '1', '--single-branch', '--branch', $UaiBranch, $RepoUrl, $newDir)) {
                 if (Test-Path -LiteralPath (Join-Path $newDir 'uai.py')) { return 'git clone' }
             }
             Write-Warn 'git clone failed, trying the zip download instead.'
@@ -219,16 +222,22 @@
     function Initialize-App([string]$AppDir, [string]$TmpDir) {
         Write-Step "Getting the app into $(Format-Path $AppDir)"
         if ((Test-Path -LiteralPath (Join-Path $AppDir '.git')) -and $State.GitExe) {
-            if (Invoke-Git @('-C', $AppDir, 'pull', '--ff-only', '--quiet')) {
-                Write-Ok 'Updated (git pull)'
-                Add-Done "App: updated $(Format-Path $AppDir) with git pull"
-            } else {
-                Write-Warn 'Could not update with git pull (offline, or files were changed there). Keeping the current copy.'
-                Add-Done "App: kept the current copy in $(Format-Path $AppDir) (update failed)"
+            # Never pull the repository's default branch. Refuse to switch a modified
+            # working tree, then explicitly fetch and check out the requested branch.
+            $status = @(& $State.GitExe -C $AppDir status --porcelain 2>$null)
+            if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the existing Git checkout.' }
+            if ($status.Count -gt 0) { throw "The existing app folder has local changes. Back it up or move it aside before updating: $(Format-Path $AppDir)" }
+            if (-not (Invoke-Git @('-C', $AppDir, 'fetch', '--depth', '1', 'origin', $UaiBranch))) {
+                throw "Could not fetch branch '$UaiBranch'. Check repository access and credentials."
+            }
+            if (-not (Invoke-Git @('-C', $AppDir, 'checkout', '--quiet', '-B', $UaiBranch, 'FETCH_HEAD'))) {
+                throw "Could not switch the existing checkout to '$UaiBranch'."
             }
             if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'uai.py'))) {
-                throw "$(Format-Path $AppDir) has no uai.py. Delete that folder and run the installer again."
+                throw "$(Format-Path $AppDir) has no uai.py. Check the selected branch."
             }
+            Write-Ok "Updated from branch $UaiBranch"
+            Add-Done "App: updated $(Format-Path $AppDir) from branch $UaiBranch"
             return
         }
 
