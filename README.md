@@ -60,7 +60,7 @@ The installer puts the app in `~/.uncensored-ai/app`, adds the `uai` command to 
 
 ```bash
 git clone https://github.com/corre00/corre-uncensored-ai.git
-cd all-uncensored-ai
+cd corre-uncensored-ai
 python3 uai.py
 ```
 
