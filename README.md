@@ -36,8 +36,8 @@ Measured on an RTX 3060 12 GB with Windows 11 and Ollama 0.40.21: Qwen3.5-9B-her
 **Antes de instalar:** clona primero tu copia privada y entra en su carpeta. Necesitas tener acceso a GitHub configurado en este equipo.
 
 ```bash
-git clone https://github.com/corre00/corre-uncensored-ai.git
-cd corre-uncensored-ai
+git clone --branch auditoria-seguridad --single-branch https://github.com/corre00/corre_uncensored-ai.git
+cd corre_uncensored-ai
 ```
 
 **macOS y Linux**
@@ -59,8 +59,8 @@ The installer puts the app in `~/.uncensored-ai/app`, adds the `uai` command to 
 **Or clone it.**
 
 ```bash
-git clone https://github.com/corre00/corre-uncensored-ai.git
-cd corre-uncensored-ai
+git clone --branch auditoria-seguridad --single-branch https://github.com/corre00/corre_uncensored-ai.git
+cd corre_uncensored-ai
 python3 uai.py
 ```
 
