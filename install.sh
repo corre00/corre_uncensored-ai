@@ -24,7 +24,7 @@
 set -eu
 
 REPO_URL="${UAI_REPO_URL:-https://github.com/corre00/corre-uncensored-ai.git}"
-ZIP_URL="${UAI_ZIP_URL:-https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/main.zip}"
+ZIP_URL="${UAI_ZIP_URL:-https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/auditoria-seguridad.zip}"
 UV_INSTALLER_URL="https://astral.sh/uv/install.sh"
 WINDOWS_CMD="powershell -ExecutionPolicy Bypass -File install.ps1"
 MARKER="uncensored-ai launcher (made by install.sh)"
