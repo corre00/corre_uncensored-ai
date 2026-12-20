@@ -1,6 +1,6 @@
 # uncensored-ai installer for Windows (PowerShell 5.1 or newer).
 #
-#   powershell -ExecutionPolicy Bypass -File install.ps1
+#   irm https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.ps1 | iex
 #
 # If you saved this file instead, run it with:
 #   powershell -ExecutionPolicy ByPass -File install.ps1
@@ -20,7 +20,7 @@
 #   UAI_NO_RUN=1          do everything except starting uai at the end
 #   UAI_MODEL=<id>        then install this model from the list (uai install <id>) instead of the setup
 #   UAI_HOME=C:\some\dir  use another folder instead of %USERPROFILE%\.uncensored-ai
-#   UAI_REPO_URL, UAI_ZIP_URL   use a fork or mirror instead of the configured repo
+#   UAI_REPO_URL, UAI_ZIP_URL   use a fork or mirror instead of the main repo
 #   UAI_BRANCH              branch to install (default: auditoria-seguridad)
 
 & {
@@ -34,7 +34,7 @@
     $ZipUrl = "https://github.com/corre00/corre-uncensored-ai/archive/refs/heads/$UaiBranch.zip"
     if ($env:UAI_ZIP_URL) { $ZipUrl = $env:UAI_ZIP_URL }
     $UvInstallCommand = 'irm https://astral.sh/uv/install.ps1 | iex'
-    $UnixCommand = 'bash ./install.sh'
+    $UnixCommand = 'curl -fsSL https://raw.githubusercontent.com/51bodila/all-uncensored-ai/main/install.sh | bash'
 
     # Shared state lives in these objects, not in script-scope variables: under
     # irm | iex the script scope is the global scope of the person's window.
@@ -204,24 +204,9 @@
         $zip = Join-Path $TmpDir 'main.zip'
         $unzipped = Join-Path $TmpDir 'unzipped'
         try {
-            # This repository is private. Prefer an explicit token, then GitHub CLI
-            # authentication; never print the token or put it in the URL.
-            $token = $env:GH_TOKEN
-            if (-not $token) { $token = $env:GITHUB_TOKEN }
-            if (-not $token) {
-                $gh = Get-Command gh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-                if ($gh) {
-                    $tokenLines = @(& $gh.Path auth token 2>$null)
-                    if ($LASTEXITCODE -eq 0 -and $tokenLines.Count -gt 0) { $token = ([string]$tokenLines[0]).Trim() }
-                }
-            }
-            if ($token) {
-                Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing -Headers @{ Authorization = "Bearer $token" }
-            } else {
-                Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing
-            }
+            Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing
         } catch {
-            throw "Could not download the private repository ZIP. Install Git with Git Credential Manager or authenticate GitHub CLI (gh auth login), then retry. Details: $($_.Exception.Message)"
+            throw "Could not download $ZipUrl. Check your internet connection. ($($_.Exception.Message))"
         }
         try {
             Expand-Archive -LiteralPath $zip -DestinationPath $unzipped -Force
@@ -237,29 +222,27 @@
     function Initialize-App([string]$AppDir, [string]$TmpDir) {
         Write-Step "Getting the app into $(Format-Path $AppDir)"
         if ((Test-Path -LiteralPath (Join-Path $AppDir '.git')) -and $State.GitExe) {
-            # Never pull the repository's default branch. Refuse to switch a modified
-            # working tree, then explicitly fetch and check out the requested branch.
-            $status = @(& $State.GitExe -C $AppDir status --porcelain 2>$null)
-            if ($LASTEXITCODE -ne 0) { throw 'Could not inspect the existing Git checkout.' }
-            if ($status.Count -gt 0) { throw "The existing app folder has local changes. Back it up or move it aside before updating: $(Format-Path $AppDir)" }
+            if (-not (Invoke-Git @('-C', $AppDir, 'diff', '--quiet')) -or -not (Invoke-Git @('-C', $AppDir, 'diff', '--cached', '--quiet'))) {
+                throw "The existing app folder has local changes. Back it up or move it aside before updating: $(Format-Path $AppDir)"
+            }
             if (-not (Invoke-Git @('-C', $AppDir, 'fetch', '--depth', '1', 'origin', $UaiBranch))) {
-                throw "Could not fetch branch '$UaiBranch'. Check repository access and credentials."
+                throw "Could not fetch branch '$UaiBranch'. Check GitHub access and credentials."
             }
             if (-not (Invoke-Git @('-C', $AppDir, 'checkout', '--quiet', '-B', $UaiBranch, 'FETCH_HEAD'))) {
-                throw "Could not switch the existing checkout to '$UaiBranch'."
-            }
-            if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'uai.py'))) {
-                throw "$(Format-Path $AppDir) has no uai.py. Check the selected branch."
+                throw "Could not switch the existing app to branch '$UaiBranch'."
             }
             Write-Ok "Updated from branch $UaiBranch"
             Add-Done "App: updated $(Format-Path $AppDir) from branch $UaiBranch"
+            if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'uai.py'))) {
+                throw "$(Format-Path $AppDir) has no uai.py. Delete that folder and run the installer again."
+            }
             return
         }
 
         $how = Get-FreshCopy $TmpDir
         $newDir = Join-Path $TmpDir 'app'
         if (-not (Test-Path -LiteralPath (Join-Path $newDir 'uai.py'))) {
-            throw 'The downloaded copy has no uai.py. Please report this at github.com/corre00/corre-uncensored-ai/issues'
+            throw 'The downloaded copy has no uai.py. Please report this at github.com/51bodila/all-uncensored-ai/issues'
         }
         if (Test-Path -LiteralPath $AppDir) {
             # Swap the old copy for the new one. Only our own app folder is replaced.
