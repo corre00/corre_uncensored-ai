@@ -204,9 +204,24 @@
         $zip = Join-Path $TmpDir 'main.zip'
         $unzipped = Join-Path $TmpDir 'unzipped'
         try {
-            Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing
+            # This repository is private. Prefer an explicit token, then GitHub CLI
+            # authentication; never print the token or put it in the URL.
+            $token = $env:GH_TOKEN
+            if (-not $token) { $token = $env:GITHUB_TOKEN }
+            if (-not $token) {
+                $gh = Get-Command gh -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+                if ($gh) {
+                    $tokenLines = @(& $gh.Path auth token 2>$null)
+                    if ($LASTEXITCODE -eq 0 -and $tokenLines.Count -gt 0) { $token = ([string]$tokenLines[0]).Trim() }
+                }
+            }
+            if ($token) {
+                Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing -Headers @{ Authorization = "Bearer $token" }
+            } else {
+                Invoke-WebRequest -Uri $ZipUrl -OutFile $zip -UseBasicParsing
+            }
         } catch {
-            throw "Could not download $ZipUrl. Check your internet connection. ($($_.Exception.Message))"
+            throw "Could not download the private repository ZIP. Install Git with Git Credential Manager or authenticate GitHub CLI (gh auth login), then retry. Details: $($_.Exception.Message)"
         }
         try {
             Expand-Archive -LiteralPath $zip -DestinationPath $unzipped -Force
