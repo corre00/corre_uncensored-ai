@@ -1,12 +1,12 @@
-# Security audit — NEXO private copy of all-uncensored-ai
+# Security audit — corre00/corre_uncensored-ai
 
-**Date:** 2026-12-19  
+**Original review date:** 2026-12-19  
 **Branch:** `auditoria-seguridad`  
-**Scope:** static review of repository source, installers, model-update path, GrokBot bridge, and GitHub Actions. No installer, binary, model, or application code was executed during this review.
+**Scope:** static review of repository source, installers, model-update path, GrokBot bridge, and GitHub Actions, followed by unit-test and CI validation. No external installer, Ollama binary, or model was executed during this review.
 
 ## Current conclusion
 
-**Not certified safe. Do not install or run it yet.** No confirmed malware, credential stealer, or deliberate backdoor has been demonstrated in the files reviewed so far. This is not proof of absence. The project downloads and executes third-party components and model artifacts, so absolute safety cannot be established from source inspection alone.
+**Not certified safe for installation on a daily-use machine.** No confirmed malware, credential stealer, or deliberate backdoor has been demonstrated in the files reviewed so far. The unit suite and CI checks now pass, but disposable-VM installer tests, dependency provenance checks, and network-behavior review remain outstanding. This is not proof of absence.
 
 ## Changes already made on this branch
 
@@ -98,13 +98,13 @@ The audit must not turn into feature removal. The changes below are safeguards a
 - The E2E workflow is still available through **Actions → End-to-end → Run workflow**. Only unattended schedule and repository-dispatch triggers were removed. The test itself remains available for an explicitly approved run because it installs Ollama, downloads and executes a model.
 - The model-list refresh workflow remains available through **Actions → Update model list → Run workflow**. It is manual-only because it consumes external Hugging Face/model metadata and has repository write permission. Review the resulting data diff before accepting it.
 - GrokBot remains in the project. Its local HTTP bridge and optional remote-tunnel capability remain available. Automatic Cloudflared installation is restored with GitHub SHA-256 verification. Autostart preserves the user's explicit remote choice; without an active tunnel it starts locally.
-- Installer commands were changed to use this private repository copy, and normal installer entry points remain available.
+- Installer commands now use the public corre00/corre_uncensored-ai repository and default to auditoria-seguridad; normal installer entry points remain available.
 
 **Do not describe these safeguards as permanent feature removals.** If later verification supplies artifact signatures/checksums and a safe workflow design, automation can be restored with verification gates.
 
 ## Safe CI validation
 
-The normal CI workflow remains enabled for pushes and pull requests. It runs unit tests, hardware detection, model listing, and installer syntax checks on Linux and Windows; it does not install Ollama or download/run a model. The macOS CI workflow remains available manually. A push to this branch can therefore run the non-installing test suite without running the risky E2E installer workflow.
+The normal CI workflow remains enabled for pushes and pull requests. It compiles Python sources, runs unit tests, hardware detection, model listing, and installer syntax checks on Linux and Windows; it does not install Ollama or download/run a model. The macOS CI workflow remains available manually. A push to this branch can therefore run the non-installing test suite without running the risky E2E installer workflow.
 
 ## Current branch comparison
 
@@ -130,7 +130,7 @@ A push to `auditoria-seguridad` triggered the normal CI workflow, but all four m
 - The inbox path validation now bounds reads and rejects symlinks/non-regular files, but there remains a narrow time-of-check/time-of-use race on platforms without `O_NOFOLLOW`. Windows reparse-point handling needs separate validation.
 - The threaded HTTP server now caps active request threads at 16, limits the accept backlog to 32 and applies a 15-second socket timeout. This reduces, but does not eliminate, remote resource-exhaustion risk.
 - Installer downloads (Astral uv and Ollama) still execute third-party installers without verifying a pinned vendor signature or checksum. This is a supply-chain risk, not proof of malicious behavior.
-- The private repository's installer defaults to downloading the `main` branch, not the audit branch. Do not run it during the audit; it would install the unreviewed branch.
+- The installers now target the current public repository and default to the audited branch. CI validates their syntax; real installation and upgrade behavior still require disposable-VM testing.
 - The external model catalog is trusted over HTTPS but has no project-controlled signature or pinned digest. Its model repository references are constrained to Hugging Face by the parser, but downloaded model weights remain untrusted artifacts.
 
 ### Test status
@@ -168,7 +168,7 @@ The latest CI jobs still terminate before any runner is assigned. GitHub returns
 - Verify vendor signatures/checksums for uv and Ollama. Cloudflared now uses GitHub's published SHA-256 digest; an independent Cloudflare signature would provide stronger provenance.
 - Review the full model-update pipeline and external catalog provenance; add a signed or independently verifiable catalog manifest if a suitable signing workflow can be established.
 - Add a bounded, credential-free static-analysis and dependency-audit workflow, then resolve the GitHub runner allocation problem.
-- Run the full suite and installation/uninstallation tests in disposable VMs with network monitoring.
+- The full unit suite has passed in CI; run installation, upgrade and uninstallation tests in disposable VMs with network monitoring.
 - Review Ollama's remote-host configuration and clearly warn when prompts are sent to a non-loopback server.
 
 **Verdict remains: not yet proven safe; do not install this branch on a daily-use machine.** No malicious payload has been confirmed in the source reviewed so far.
@@ -196,3 +196,23 @@ Autostart no longer forces local-only mode in every case. If the user has an act
 ### Model-catalog terminal output
 
 External model names, notes, labels and tags are now sanitized to remove terminal control characters and bidirectional text overrides before display. This reduces terminal spoofing risk if the remote model catalog contains hostile display strings. A regression test covers ANSI escape and bidi control characters.
+
+
+## Validation update — 2026-12-20
+
+- Repository visibility is public. Audited changes remain isolated on auditoria-seguridad; main was not changed.
+- Installer defaults and README clone commands point to the current repository and the audited branch.
+- CI run 71 for commit e0d534a6254a455dd39746e6ba99ff914d52c144 passed on Ubuntu 24.04 / Python 3.9, Ubuntu latest / Python 3.12, Windows / Python 3.9, and Windows / Python 3.12.
+- Each job ran 315 unit tests and passed. Hardware detection, model listing, shell-installer syntax, and Windows PowerShell parsing also passed.
+- Terminal-output sanitization was corrected to remove complete ANSI sequences before remaining control and bidirectional characters. GrokBot inbox directory entries are rejected before opening.
+- CI now explicitly compiles the Python sources using python -m compileall -q uai tests uai.py.
+
+### Validation limits that remain
+
+- CI does not execute install.ps1, install.sh, Ollama's installer, model downloads, or GrokBot tunnel setup. Disposable-VM installation, upgrade, removal, and network-capture tests remain outstanding.
+- uv and Ollama vendor installers still lack project-enforced pinned signature/checksum verification.
+- The external model catalog has no project-controlled signature or immutable manifest digest. Model weights remain untrusted external artifacts.
+- Windows reparse-point / TOCTOU handling for the GrokBot inbox needs dedicated testing.
+- Ollama remote-host configuration still needs review and an explicit warning when prompts leave the local machine.
+
+Current assessment: source fixes and the non-installing test matrix are validated. Security is still NOT CERTIFIED; successful unit tests do not prove that third-party installers or model artifacts are safe.

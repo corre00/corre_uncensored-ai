@@ -43,6 +43,9 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
 
+      - name: Compile Python sources
+        run: python -m compileall -q uai tests uai.py
+
       - name: Unit tests
         run: python -m unittest discover -s tests -v
 

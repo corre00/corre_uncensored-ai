@@ -33,7 +33,7 @@ Measured on an RTX 3060 12 GB with Windows 11 and Ollama 0.40.21: Qwen3.5-9B-her
 
 ## Install
 
-**Antes de instalar:** clona primero tu copia privada y entra en su carpeta. Necesitas tener acceso a GitHub configurado en este equipo.
+**Antes de instalar:** clona la rama auditada desde este repositorio público y entra en su carpeta.
 
 ```bash
 git clone --branch auditoria-seguridad --single-branch https://github.com/corre00/corre_uncensored-ai.git
