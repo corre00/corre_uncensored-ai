@@ -1,0 +1,7 @@
+{
+  "version": "audit-2026.12.20",
+  "branch": "auditoria-seguridad",
+  "package": "source-zip",
+  "security_status": "not-certified",
+  "description": "Audited source snapshot; not a native executable."
+}

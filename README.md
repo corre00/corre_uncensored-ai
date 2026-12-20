@@ -31,6 +31,16 @@ Measured on an RTX 3060 12 GB with Windows 11 and Ollama 0.40.21: Qwen3.5-9B-her
 | How you use it | Terminal or a coding agent | Terminal, API or app | Terminal UI, CLI or web dashboard | Desktop app for chat, images and video; Android app |
 | License | MIT | MIT | MIT | AGPL-3.0 |
 
+
+## Descarga de la versión auditada
+
+**Paquete de pruebas:** código fuente de la rama `auditoria-seguridad`, con comprobaciones automáticas y suma SHA-256.
+
+- [Descargar el ZIP de la rama auditada](https://github.com/corre00/corre_uncensored-ai/archive/refs/heads/auditoria-seguridad.zip)
+- [Ver paquetes, registros y suma SHA-256 en GitHub Actions](https://github.com/corre00/corre_uncensored-ai/actions/workflows/build-audit-download.yml)
+
+El paquete es código fuente Python, no un ejecutable `.exe`. La auditoría está en curso y **no constituye una certificación de seguridad**; consulta [SECURITY_AUDIT.md](SECURITY_AUDIT.md) antes de instalarlo.
+
 ## Install
 
 **Antes de instalar:** clona la rama auditada desde este repositorio público y entra en su carpeta.
