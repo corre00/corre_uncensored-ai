@@ -105,6 +105,7 @@ It works offline after setup. On a phone, follow [PHONE.md](PHONE.md) instead.
 | Command | What it does |
 |---|---|
 | `uai` | Runs the full setup: hardware check, pick, install, tuning and speed test. |
+| `uai doctor` | Checks Ollama, the local `my-ai` model, model-disk space and Hugging Face connectivity. Read-only; `--json` prints a diagnostic report. |
 | `uai list` | Shows the top models for your computer with their kind (uncensored or original), a verdict (fits, slow or no), scores, hard questions answered out of 10, best quant and size. `--kind uncensored` or `--kind original` shows one kind, `--all` shows every model. |
 | `uai chat` | Opens a chat with your model in the terminal, the same as `ollama run my-ai`. |
 | `uai compare <A> <B> "<question>"` | Asks two models the same question and prints the answers side by side. Takes list ids or installed Ollama names. |
@@ -121,6 +122,7 @@ For agents and scripts:
 | Command | What it does |
 |---|---|
 | `uai detect` | Prints your OS, CPU, RAM, GPU and VRAM, free disk space and memory budget. |
+| `uai doctor --json` | Checks Ollama, `my-ai`, model-disk space and Hugging Face connectivity; it changes no settings. |
 | `uai pick` | Prints the best uncensored model and the best original model for this computer, the difference between them, and 2 backups with reasons. `--kind uncensored` or `--kind original` prints one. |
 | `uai fit "<model>"` | Checks whether a model fits. Takes a list name, `org/repo`, `hf.co/org/repo:Q4_K_M` or a full `ollama run` command. If it does not fit, it names the closest model that does. |
 | `uai install <id or ref>` | Downloads the model, creates `my-ai` and runs the speed test. If it runs under 5 tokens/s, uai offers the next smaller model that fits. |
@@ -139,6 +141,8 @@ Pinned because they are new. Qwen4-35B-A3B Uncensored now has its scores: UGI 57
 | [Inkling-2-Mini](https://huggingface.co/unsloth/Inkling-2-Mini-GGUF) by Thinking Machines | The original from its maker, with its normal refusals. Same Ollama note as above. | 16.6 GB | On a Mac: `uai install c-orig-inkling-2-mini` |
 
 ## What your computer can run
+
+On Linux, Intel graphics may be listed for diagnostics, but their memory is not counted for model fitting because usable Ollama acceleration is not verified by detection.
 
 Budget is the memory a model may use: the VRAM of a graphics card minus what the screen and open programs already use (measured with nvidia-smi, at least 1 GB on Windows and 0.5 GB on Linux), 75% of RAM on an Apple Silicon Mac and 60% of RAM on a computer without a GPU. A model fits when its file, 1 GB for compute buffers and its chat memory for 8K tokens of context fit in the budget, and the disk has its size plus 5 GB free. Chat memory depends on the architecture, so uai reads it from the model's GGUF header on Hugging Face. uai tries the Q4_K_M quant first, then Q3_K_M, IQ3_M and Q2_K, and it gives the model the largest context (64K, 32K, 16K or 8K) that still fits.
 

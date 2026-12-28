@@ -8,6 +8,8 @@ may have add_arguments(parser)), so a missing feature module never breaks the co
 import argparse
 import importlib
 import sys
+import urllib.error
+import urllib.request
 
 from uai import FOLLOW, SITE_URL, __version__, fit, state, ui
 from uai import detect as detect_mod
@@ -25,6 +27,7 @@ SLOW_TPS = 5.0
 
 HELP = {
     "detect": "show this computer's specs and model budget",
+    "doctor": "check Ollama, local model, disk space and Hugging Face connectivity",
     "list": "top models for this computer (fits / slow / no)",
     "pick": "the best uncensored model and the best original model that fit",
     "fit": 'check one model: name, id, "ollama run hf.co/...:Q4_K_M" or org/repo',
@@ -91,6 +94,7 @@ def build_parser(hook=None):
         return sp
 
     add("detect")
+    add("doctor")
     sp = add("list")
     sp.add_argument("--all", action="store_true", help="show every model, also the ones that do not fit")
     sp.add_argument("--device", choices=["computer", "phone", "all"], default="computer", help=argparse.SUPPRESS)
@@ -233,6 +237,87 @@ def cmd_detect(args, hw):
         ui.info(ui.dim(note))
     ui.info("Next: uai pick")
     return 0
+
+
+def _doctor_checks(hw):
+    """Read-only local diagnostics. Network requests are bounded and never install or start anything."""
+    from uai import ollama
+
+    checks = []
+
+    def add(name, status, detail):
+        checks.append({"name": name, "status": status, "detail": str(detail)})
+
+    binary = ollama.installed()
+    add("ollama_installed", "ok" if binary else "fail",
+        "Ollama executable found" if binary else "Ollama executable not found")
+
+    running = ollama.server_up()
+    add("ollama_server", "ok" if running else ("warn" if binary else "skip"),
+        "Local Ollama server responds" if running else
+        ("Ollama is installed but its local server is not responding" if binary else "Skipped because Ollama is not installed"))
+
+    version = ollama.version() if running else None
+    add("ollama_version", "ok" if version else ("warn" if binary else "skip"),
+        version or ("Could not read the Ollama version" if binary else "Skipped because Ollama is not installed"))
+
+    local = ollama.list_local() if running else []
+    model_found = any(ollama.same_model("my-ai", name) for name in local)
+    add("my_ai_model", "ok" if model_found else ("warn" if running else "skip"),
+        "my-ai is available locally" if model_found else
+        ("my-ai is not installed in Ollama" if running else "Skipped because Ollama is not responding"))
+
+    free = hw.get("free_disk_gb")
+    if free is None:
+        add("model_disk_space", "warn", "Free space for Ollama models could not be measured")
+    elif free < 5:
+        add("model_disk_space", "fail", "Only %s GB free where Ollama stores models" % _n(free))
+    else:
+        add("model_disk_space", "ok", "%s GB free where Ollama stores models" % _n(free))
+
+    try:
+        req = urllib.request.Request("https://huggingface.co/", method="HEAD",
+                                     headers={"User-Agent": "uai-doctor"})
+        with urllib.request.urlopen(req, timeout=4) as response:
+            reachable = 200 <= response.status < 400
+        add("huggingface_https", "ok" if reachable else "warn",
+            "Hugging Face is reachable over HTTPS" if reachable else "Hugging Face returned an unexpected response")
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        add("huggingface_https", "warn", "Could not reach Hugging Face (check network or TLS connectivity)")
+
+    detected_gpus = [g for g in hw.get("gpus") or [] if g.get("vendor") in ("amd", "intel")]
+    for index, gpu in enumerate(detected_gpus, 1):
+        mem = gpu.get("vram_gb")
+        detail = "%s detected" % (gpu.get("name") or gpu.get("vendor", "GPU"))
+        if mem is None or mem <= 0:
+            add("gpu_%d_memory" % index, "warn",
+                detail + "; usable GPU memory is unknown, so model fitting does not count it")
+        else:
+            add("gpu_%d_memory" % index, "info",
+                detail + "; %s GB reported, accelerator support is not verified by detection" % _n(mem))
+
+    return {"ok": not any(c["status"] == "fail" for c in checks), "checks": checks,
+            "hardware": {"os": hw.get("os"), "mode": hw.get("mode"),
+                         "free_disk_gb": free, "gpus": hw.get("gpus") or []}}
+
+
+def cmd_doctor(args, hw):
+    report = _doctor_checks(hw)
+    if args.json:
+        ui.print_json(report)
+        return 0 if report["ok"] else 1
+    ui.info("uai doctor: %s" % ("checks passed" if report["ok"] else "issues found"))
+    for check in report["checks"]:
+        if check["status"] == "ok":
+            ui.info("[OK]   %s: %s" % (check["name"], check["detail"]))
+        elif check["status"] == "info":
+            ui.info("[INFO] %s: %s" % (check["name"], check["detail"]))
+        elif check["status"] == "skip":
+            ui.info("[SKIP] %s: %s" % (check["name"], check["detail"]))
+        else:
+            ui.warn("[%s] %s: %s" % (check["status"].upper(), check["name"], check["detail"]))
+    ui.info("No settings were changed. For help, share this report after reviewing it.")
+    return 0 if report["ok"] else 1
 
 
 def cmd_list(args, hw, models, source):
@@ -640,6 +725,8 @@ def _dispatch(args):
     cmd = args.command
     if cmd == "detect":
         return cmd_detect(args, hw)
+    if cmd == "doctor":
+        return cmd_doctor(args, hw)
     models, source = models_mod.load_models(quiet=cmd not in WARN_SAMPLE)
     if cmd in FEATURES:
         mod = _feature_module(FEATURES[cmd])

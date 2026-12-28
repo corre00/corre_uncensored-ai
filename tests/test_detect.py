@@ -127,6 +127,33 @@ class ParserTests(unittest.TestCase):
             gpus = detect._amd_linux(d)
         self.assertEqual(gpus, [{"vendor": "amd", "name": "AMD Radeon GPU", "vram_gb": 16.0}])
 
+    def test_intel_linux_sysfs_reported_without_assuming_vram(self):
+        with tempfile.TemporaryDirectory() as d:
+            dev = Path(d, "card0", "device")
+            dev.mkdir(parents=True)
+            (dev / "vendor").write_text("0x8086\n")
+            (dev / "product_name").write_text("Intel Arc A770\n")
+            gpus = detect._intel_linux(d)
+        self.assertEqual(gpus, [{"vendor": "intel", "name": "Intel Arc A770", "vram_gb": None}])
+        hw = detect.finish({"os": "linux", "ram_gb": 32.0, "gpus": gpus})
+        self.assertEqual(hw["mode"], "cpu")
+        self.assertTrue(any("memory is unknown" in n for n in hw["notes"]))
+
+    def test_intel_with_reported_memory_is_not_counted_for_fitting(self):
+        gpu = {"vendor": "intel", "name": "Intel Arc", "vram_gb": 16.0}
+        hw = detect.finish({"os": "windows", "ram_gb": 32.0, "gpus": [gpu]})
+        self.assertEqual(hw["mode"], "cpu")
+        self.assertEqual(hw["budget_gb"], 19.2)
+        self.assertTrue(any("not counted for model fitting" in n for n in hw["notes"]))
+
+    def test_intel_linux_ignores_non_intel_cards(self):
+        with tempfile.TemporaryDirectory() as d:
+            dev = Path(d, "card0", "device")
+            dev.mkdir(parents=True)
+            (dev / "vendor").write_text("0x1002\n")
+            (dev / "product_name").write_text("Radeon\n")
+            self.assertEqual(detect._intel_linux(d), [])
+
     def test_vendor_of(self):
         self.assertEqual(detect.vendor_of("NVIDIA GeForce RTX 3060"), "nvidia")
         self.assertEqual(detect.vendor_of("AMD Radeon RX 6800"), "amd")
