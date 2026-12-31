@@ -282,6 +282,23 @@ def _amd_linux(drm="/sys/class/drm"):
     return gpus
 
 
+def _intel_linux(drm="/sys/class/drm"):
+    """Intel display adapters from DRM sysfs. VRAM is unknown, so fitting never counts it."""
+    gpus = []
+    try:
+        cards = sorted(p for p in Path(drm).glob("card*") if re.fullmatch(r"card\d+", p.name))
+    except OSError:
+        return gpus
+    for card in cards:
+        dev = card / "device"
+        vendor_id = (_read(dev / "vendor") or "").lower()
+        if vendor_id != "0x8086":
+            continue
+        name = _read(dev / "product_name") or "Intel GPU"
+        gpus.append({"vendor": "intel", "name": name, "vram_gb": None})
+    return gpus
+
+
 _WIN_CLASS = r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}"
 _PS_SCRIPT = (
     "$ErrorActionPreference='SilentlyContinue';"
@@ -375,6 +392,7 @@ def _gpus(osname, apple_silicon, cpu):
     gpus = _nvidia()
     if osname == "linux":
         gpus += _amd_linux()
+        gpus += _intel_linux()
     elif osname == "windows":
         others = _windows_adapters()
         if gpus:  # nvidia-smi already gave exact NVIDIA numbers
@@ -405,7 +423,8 @@ def finish(info):
         hw["vram_gb"] = 0.0
         hw["budget_gb"] = round(ram * UNIFIED_SHARE, 1)
     else:
-        usable = [g for g in gpus if g.get("vendor") != "apple" and (g.get("vram_gb") or 0) >= MIN_GPU_GB]
+        usable = [g for g in gpus if g.get("vendor") not in ("apple", "intel")
+                  and (g.get("vram_gb") or 0) >= MIN_GPU_GB]
         if usable:
             top = max(usable, key=lambda g: g["vram_gb"])["vendor"]
             same = [g for g in usable if g.get("vendor") == top]
@@ -427,11 +446,16 @@ def finish(info):
             hw["mode"] = "cpu"
             hw["vram_gb"] = 0.0
             hw["budget_gb"] = round(ram * CPU_SHARE, 1)
+            if any(g.get("vendor") == "intel" for g in gpus):
+                notes.append("Intel GPU detected, but Ollama acceleration is not confirmed; it is not counted for model fitting.")
             if hw.get("os") == "macos":
                 # docs.ollama.com/macos: "Apple M series (CPU and GPU support) or x86 (CPU only)"
                 notes.append("Intel Mac: Ollama runs models on the CPU only, its graphics chip is not used.")
-            elif any((g.get("vram_gb") or 0) > 0 for g in gpus):
+            elif any((g.get("vram_gb") or 0) > 0 and (g.get("vram_gb") or 0) < MIN_GPU_GB
+                     for g in gpus if g.get("vendor") != "intel"):
                 notes.append("GPU has under %d GB of memory, so the model runs on the CPU." % MIN_GPU_GB)
+            elif gpus:
+                notes.append("A GPU was detected, but its usable memory is unknown; it is not counted for model fitting.")
             else:
                 notes.append("No usable GPU found, so the model runs on the CPU (slower).")
     return hw

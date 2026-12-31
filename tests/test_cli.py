@@ -128,9 +128,59 @@ class SubprocessCLITests(unittest.TestCase):
     def test_help_and_version(self):
         p = self.run_uai("--help")
         self.assertEqual(p.returncode, 0)
-        for c in ("detect", "list", "pick", "fit", "install", "phone", "remove"):
+        for c in ("detect", "doctor", "list", "pick", "fit", "install", "phone", "remove"):
             self.assertIn(c, p.stdout)
         self.assertIn("uai", self.run_uai("--version").stdout)
+
+
+class DoctorTests(unittest.TestCase):
+    def setUp(self):
+        self.hw = {"os": "linux", "mode": "cpu", "free_disk_gb": 40.0,
+                   "gpus": [{"vendor": "intel", "name": "Intel Arc", "vram_gb": None}]}
+
+    def test_doctor_is_read_only_and_reports_unknown_gpu_memory(self):
+        from uai import ollama
+        with mock.patch.object(ollama, "installed", return_value=True), \
+                mock.patch.object(ollama, "server_up", return_value=True), \
+                mock.patch.object(ollama, "version", return_value="0.15.0"), \
+                mock.patch.object(ollama, "list_local", return_value=["my-ai:latest"]), \
+                mock.patch("uai.cli.urllib.request.urlopen") as open_url:
+            open_url.return_value.__enter__.return_value.status = 200
+            report = cli._doctor_checks(self.hw)
+        self.assertTrue(report["ok"])
+        checks = {c["name"]: c for c in report["checks"]}
+        self.assertEqual(checks["my_ai_model"]["status"], "ok")
+        self.assertEqual(checks["gpu_1_memory"]["status"], "warn")
+        self.assertIn("unknown", checks["gpu_1_memory"]["detail"])
+        open_url.assert_called_once()
+
+    def test_doctor_json_output_is_machine_readable(self):
+        report = {"ok": True, "checks": [{"name": "example", "status": "ok", "detail": "ready"}],
+                  "hardware": {"os": "linux"}}
+        out = io.StringIO()
+        with mock.patch.object(cli, "_doctor_checks", return_value=report), \
+                contextlib.redirect_stdout(out):
+            args = types.SimpleNamespace(json=True)
+            code = cli.cmd_doctor(args, self.hw)
+        self.assertEqual(code, 0)
+        self.assertEqual(json.loads(out.getvalue()), report)
+
+    def test_doctor_reports_offline_ollama_and_low_disk(self):
+        from uai import ollama
+        hw = dict(self.hw, free_disk_gb=2.0, gpus=[])
+        with mock.patch.object(ollama, "installed", return_value=False), \
+                mock.patch.object(ollama, "server_up", return_value=False), \
+                mock.patch.object(ollama, "version") as version, \
+                mock.patch.object(ollama, "list_local") as list_local, \
+                mock.patch("uai.cli.urllib.request.urlopen", side_effect=OSError("offline")):
+            report = cli._doctor_checks(hw)
+        checks = {c["name"]: c for c in report["checks"]}
+        self.assertFalse(report["ok"])
+        self.assertEqual(checks["ollama_installed"]["status"], "fail")
+        self.assertEqual(checks["ollama_server"]["status"], "skip")
+        self.assertEqual(checks["model_disk_space"]["status"], "fail")
+        version.assert_not_called()
+        list_local.assert_not_called()
 
 
 class FakeOllama(types.SimpleNamespace):
