@@ -145,6 +145,7 @@ class ParserTests(unittest.TestCase):
         self.assertEqual(hw["mode"], "cpu")
         self.assertEqual(hw["budget_gb"], 19.2)
         self.assertTrue(any("not counted for model fitting" in n for n in hw["notes"]))
+        self.assertFalse(any("under 4 GB" in n for n in hw["notes"]))
 
     def test_intel_linux_ignores_non_intel_cards(self):
         with tempfile.TemporaryDirectory() as d:
